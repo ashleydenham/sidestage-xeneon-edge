@@ -2,13 +2,13 @@
 
 Six full-screen touch apps for the Corsair Xeneon Edge: karaoke, games, Claude, Home Assistant, an Apple TV remote and a clock.
 
-![Sing: a lyric line filling with yellow as it is sung, with a map of the song below](docs/sing.png)
+![Sing: yellow crossing the stage behind a lyric line as it is sung, with the next line and a map of the song below](docs/sing.png)
 
 Sidestage runs on your own PC. It has no account and nothing to install besides Node.js.
 
 ## The apps
 
-**Sing** shows the words to whatever is playing, as large as they will fit, and fills them in as you sing. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. You can also search for a song and sing it without a player.
+**Sing** shows the words to whatever is playing, as large as they will fit. Colour crosses the whole stage as you sing, and each letter turns dark as it passes. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. You can also search for a song and sing it without a player.
 
 ![Game: graphics card load above a centre line and processor load below](docs/game.png)
 

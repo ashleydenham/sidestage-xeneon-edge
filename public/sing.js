@@ -127,7 +127,8 @@ export function createSing() {
       parts.now = h('div', { class: 'now' });
       parts.next = h('div', { class: 'next clip' });
       parts.who = h('div', { class: 'who' });
-      parts.lyric = h('div', { class: 'lyric' }, parts.count, parts.who, parts.now, parts.next);
+      parts.band = h('div', { class: 'band' }, parts.count, parts.now);
+      parts.lyric = h('div', { class: 'lyric' }, parts.band, h('div', { class: 'after' }, parts.next, parts.who));
       el.replaceChildren(header(), parts.lyric, footer());
     } else if (mode === 'plain') {
       el.replaceChildren(header(), h('div', { class: 'plain', tabindex: '0' }, song.plain), footer());
@@ -148,8 +149,8 @@ export function createSing() {
   /** Fits a line as large as it can be: narrower letters first, then two rows, then smaller. */
   function fit(node) {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const width = parts.lyric.clientWidth;
-    const room = parts.lyric.clientHeight - parseFloat(getComputedStyle(parts.lyric).paddingTop) - parts.next.offsetHeight - rem * 1.2;
+    const width = node.clientWidth;
+    const room = parts.band.clientHeight - parseFloat(getComputedStyle(parts.band).paddingTop);
     const set = (size, stretch, wrap) => {
       node.style.fontSize = `${size * rem}px`;
       node.style.fontStretch = `${stretch}%`;
@@ -157,11 +158,11 @@ export function createSing() {
     };
     for (const [size, stretch] of [[13, 100], [13, 87], [13, 75], [11, 75], [9.5, 75], [8.4, 75]]) {
       set(size, stretch, false);
-      if (node.scrollWidth <= width) return;
+      if (node.scrollWidth <= width && node.offsetHeight <= room) return;
     }
     for (let size = 9.5; size >= 5; size -= 0.5) {
       set(size, 75, true);
-      if (node.offsetHeight <= Math.min(room, size * rem * 2.6) && node.scrollWidth <= width) return;
+      if (node.offsetHeight <= Math.min(room, size * rem * 2.4) && node.scrollWidth <= width) return;
     }
   }
 
@@ -171,6 +172,45 @@ export function createSing() {
       node.style.fontSize = `${size}rem`;
       node.style.fontStretch = `${stretch}%`;
       if (node.scrollWidth <= node.clientWidth) return;
+    }
+  }
+
+  /** One strip of colour for each row of the line. Together they cover the band from top to bottom. */
+  function layRows() {
+    parts.band.querySelectorAll('.fill').forEach((old) => old.remove());
+    const tall = parts.now.offsetHeight / Math.max(1, new Set(parts.words.map((w) => w.offsetTop)).size);
+    parts.rows = [];
+    for (const word of parts.words) {
+      let row = parts.rows.at(-1);
+      if (!row || row.y !== word.offsetTop) {
+        row = { y: word.offsetTop, words: [], fill: h('i', { class: 'fill' }) };
+        parts.rows.push(row);
+      }
+      row.words.push({ left: word.offsetLeft, width: word.offsetWidth });
+    }
+    parts.rows.forEach((row, n) => {
+      row.fill.style.top = n ? `${parts.now.offsetTop + n * tall}px` : '0';
+      row.fill.style.bottom = n < parts.rows.length - 1 ? `${parts.band.clientHeight - parts.now.offsetTop - (n + 1) * tall}px` : '0';
+    });
+    parts.band.prepend(...parts.rows.map((r) => r.fill));
+  }
+
+  /** Moves the edge of the colour, and splits the letters exactly where it falls. */
+  function paint(fill) {
+    let n = 0;
+    for (const row of parts.rows) {
+      let edge = 0;
+      let from = 0;
+      for (const w of row.words) {
+        const end = w.left + w.width;
+        // The gap before a word belongs to it, so the edge never jumps.
+        const x = from + (end - from) * fill[n];
+        if (fill[n] > 0) edge = x;
+        parts.words[n].style.setProperty('--p', `${w.width ? Math.max(0, Math.min(100, ((x - w.left) / w.width) * 100)) : 0}%`);
+        from = end;
+        n += 1;
+      }
+      row.fill.style.width = `${edge}px`;
     }
   }
 
@@ -184,12 +224,13 @@ export function createSing() {
     // Named as well as coloured, for anyone who cannot tell the two colours apart.
     parts.who.textContent = duet ? `Singer ${singer(l) + 1}` : '';
     const words = l.words ? l.words.map((w) => w.text) : l.text.split(' ');
-    parts.lyric.className = `lyric singer-${singer(l)} ${duet || afterBreak(i) ? 'cued' : ''}`;
+    parts.lyric.className = `lyric singer-${singer(l)} ${afterBreak(i) ? 'cued' : ''}`;
     parts.words = words.map((w) => h('span', {}, w));
     parts.now.replaceChildren(...parts.words.flatMap((s, n) => (n ? [' ', s] : [s])));
     parts.next.textContent = song.lines[i + 1]?.text || '';
     fitNext(parts.next);
     fit(parts.now);
+    layRows();
     if (from) {
       // The next line rises into place, so the eye follows it up instead of hunting for it.
       const to = parts.now.getBoundingClientRect();
@@ -239,7 +280,7 @@ export function createSing() {
     if (i !== line) showLine(i);
     const l = song.lines[i];
     const fill = l.words ? stampedFill(l.words, l.end, t) : wordFill(parts.words.map((s) => s.textContent), Math.max(0, Math.min(1, (t - l.t) / (l.end - l.t))));
-    parts.words.forEach((s, n) => s.style.setProperty('--p', `${fill[n] * 100}%`));
+    paint(fill);
     // Count in when there was a break before this line.
     const wait = l.t - t;
     parts.count.style.visibility = wait > 0 && afterBreak(i) ? 'visible' : 'hidden';
