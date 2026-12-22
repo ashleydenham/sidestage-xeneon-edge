@@ -6,6 +6,7 @@
   --game: #04343a;
   --claude: #4a1a10;
   --home: #0f2c57;
+  --tv: #2f3a0e;
   --text: #fbf5ff;
   --soft: #cdb2e0;
   --light: #ffd23f;
@@ -17,6 +18,7 @@ body[data-app="sing"] { --field: var(--sing); --soft: #bfa0d6; --unsung: #8868a3
 body[data-app="game"] { --field: var(--game); --soft: #9cc9cc; }
 body[data-app="claude"] { --field: var(--claude); --soft: #e8b5a4; --light: #ffb27d; }
 body[data-app="home"] { --field: var(--home); --soft: #a9c1e6; --light: #ffcb5c; }
+body[data-app="tv"] { --field: var(--tv); --soft: #cfd8a3; --light: #dcf07a; }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -153,7 +155,8 @@ button { cursor: pointer; }
 .house { flex: 1; min-width: 0; display: flex; gap: 1.8rem; }
 .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; touch-action: none; max-width: 22rem; }
 .pane .glass { flex: 1; position: relative; border: .7rem solid #dfe9fb; background: #0a1f40; overflow: hidden; }
-.pane.on .glass { background: var(--light); }
+.pane.on .glass { background: var(--glow, var(--light)); }
+.house.few .pane { max-width: 44rem; }
 .pane .blind { position: absolute; inset: 0 0 auto; background: repeating-linear-gradient(#dfe9fb 0 1.5rem, #b7c9e8 1.5rem 1.7rem); transition: height .15s; }
 .pane .bar { position: absolute; left: 0; right: 0; top: 50%; height: .5rem; background: #dfe9fb; }
 .pane .sill { height: 1.1rem; margin: 0 -.6rem; background: #dfe9fb; }
@@ -167,6 +170,27 @@ button { cursor: pointer; }
 .climate b { font-size: 5.4rem; font-weight: 300; line-height: 1; }
 .climate span { grid-column: 1 / -1; color: var(--soft); margin-top: .5rem; }
 
+/* ---------- tv: a pad to press or swipe, the buttons, then the apps ---------- */
+.tv { display: grid; grid-template-columns: 62rem 1fr 44rem; gap: 4rem; }
+.tv > .empty { grid-column: 1 / -1; }
+.pad { display: grid; grid-template: 11rem 1fr 11rem / 15rem 1fr 15rem; grid-template-areas: "up up up" "left select right" "down down down"; background: #46551a; touch-action: none; }
+.pad .way { display: grid; place-content: center; font-size: 2.6rem; }
+.pad .way svg { width: 5rem; height: 5rem; pointer-events: none; }
+.pad .up { grid-area: up; } .pad .down { grid-area: down; } .pad .left { grid-area: left; } .pad .right { grid-area: right; }
+.pad .select { grid-area: select; background: var(--field); }
+.pad .left svg { transform: rotate(-90deg); } .pad .right svg { transform: rotate(90deg); } .pad .down svg { transform: rotate(180deg); }
+.pad .way.hit { background: var(--light); color: #1d2408; }
+.tv .side { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; }
+.tv .on b { display: block; font-size: 4rem; font-weight: 600; line-height: 1.15; }
+.tv .on span { display: block; font-size: 1.9rem; color: var(--soft); }
+.tv .buttons { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 8rem; gap: 1rem; }
+.tv .key, .tv .apps button { background: rgb(255 255 255 / .12); font-size: 2.1rem; padding: 0 1.2rem; min-width: 0; }
+.tv .key svg { width: 3rem; height: 3rem; display: block; margin: auto; }
+.tv .key:active, .tv .apps button:active, .tv .key.main { background: var(--light); color: #1d2408; }
+.tv .apps { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.tv .apps button { max-height: 9.6rem; }
+.tv .apps .open { box-shadow: inset 0 0 0 .25rem var(--light); }
+
 /* ---------- smaller iCUE slots ---------- */
 @media (max-aspect-ratio: 26/10) {
   .clock .right, .game dl, .claude > .uses, .sing .nudge { display: none; }
@@ -176,6 +200,8 @@ button { cursor: pointer; }
   .limits { grid-template-columns: 1fr; gap: 1.4rem; }
   .game { grid-template-columns: 26rem 1fr; }
   .claude { grid-template-columns: 1fr 1fr; }
+  .tv { grid-template-columns: 1fr 1fr; }
+  .tv .apps { display: none; }
   .picker { grid-template-columns: 1fr; }
   .picker .keys { display: none; }
 }
@@ -185,6 +211,11 @@ button { cursor: pointer; }
   .clock .time { font-size: 11rem; }
   .clock .day div:not(:nth-child(4)) { font-size: 0; }
   .game, .claude { grid-template-columns: 1fr; }
+  .tv { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 1.4rem; }
+  .pad { grid-template-rows: 6rem 1fr 6rem; grid-template-columns: 9rem 1fr 9rem; }
+  .tv .on { display: none; }
+  .tv .buttons { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 5rem; }
+  .tv .key { font-size: 1.7rem; }
   .game .plot, .claude > .day { display: none; }
   .home aside, .pane:nth-child(n+5) { display: none; }
   .empty h1 { font-size: 4rem; }

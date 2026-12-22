@@ -1,7 +1,7 @@
 {
   "port": 4747,
   "remote": { "enabled": false, "port": 4748 },
-  "appleTv": { "url": "http://127.0.0.1:8790" },
+  "appleTv": { "url": "http://127.0.0.1:8790", "entity": "", "apps": [] },
   "homeAssistant": {
     "url": "http://homeassistant.local:8123",
     "token": "",

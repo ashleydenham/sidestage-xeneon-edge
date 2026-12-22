@@ -4,9 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { ClaudeHistory, projectName, readEntry, readLimits, summarise, topicOf } from '../server/claude.mjs';
-import { serviceFor, shapeStates } from '../server/home.mjs';
+import { moodService, serviceFor, shapeStates } from '../server/home.mjs';
 import { cleanTitle, parseLrc, pickBest } from '../server/lyrics.mjs';
 import { parseGpu } from '../server/pc.mjs';
+import { Tv, findTv, pickApps, tvService } from '../server/tv.mjs';
 import { lineEnd, lineProgress, syllables, wordFill } from '../public/timing.js';
 
 test('reads line stamps, repeated lines, offsets and word stamps', () => {
@@ -100,4 +101,49 @@ test('home controls allow only sensible actions', () => {
 test('reads nvidia-smi output', () => {
   assert.equal(parseGpu('NVIDIA GeForce RTX 4070 Ti, 45, 61, 5000, 12282, 180.5').name, 'RTX 4070 Ti');
   assert.equal(parseGpu('error'), null);
+});
+
+const TV_STATES = [
+  { entity_id: 'remote.garage_tv_remote', state: 'on', attributes: {} },
+  { entity_id: 'remote.lounge_apple_tv', state: 'on', attributes: {} },
+  { entity_id: 'media_player.lounge_apple_tv', state: 'playing', attributes: { friendly_name: 'Lounge', supported_features: 2 | 1024 | 2048,
+    source_list: ['Stan', 'Netflix', 'Settings'], media_title: 'Song', media_duration: 200, entity_picture: '/x?token=secret' } },
+];
+
+test('finds the Apple TV in Home Assistant and only sends known buttons', () => {
+  const f = findTv(TV_STATES);
+  assert.equal(f.remote.entity_id, 'remote.lounge_apple_tv');
+  assert.equal(findTv(TV_STATES, 'remote.garage_tv_remote'), null);
+  assert.deepEqual(tvService(f, 'back')[2].command, ['menu']);
+  assert.equal(tvService(f, 'left', 99)[2].num_repeats, 5);
+  assert.equal(tvService(f, 'app', 'Netflix')[1], 'select_source');
+  assert.equal(tvService(f, 'app', 'Something else'), null);
+  assert.equal(tvService(f, 'seek', 900), null);
+  assert.equal(tvService(f, 'constructor'), null);
+  assert.deepEqual(pickApps(['Stan', 'Netflix', 'Settings']), ['Netflix', 'Stan']);
+});
+
+test('the remote keeps Home Assistant details off the screen and falls back to the bridge', () => {
+  const tv = new Tv({ url: 'http://127.0.0.1:1' }, { ready: true, error: null, raw: TV_STATES });
+  assert.ok(!JSON.stringify(tv.state(null)).includes('secret'));
+  assert.equal(tv.canSeek('Song'), true);
+  assert.equal(tv.canSeek('Another'), false);
+  const plain = new Tv({ url: 'http://127.0.0.1:1' }, { ready: false, raw: [] });
+  assert.equal(plain.state(null).ready, false);
+  assert.equal(plain.state({ connected: true, title: 'Song' }).ready, true);
+});
+
+test('switches are never picked unasked, and moods use what a light can do', () => {
+  const states = [{ entity_id: 'switch.gaming_pc', state: 'on', attributes: {} },
+    { entity_id: 'light.a', state: 'on', attributes: { supported_color_modes: ['color_temp', 'rgbw'], rgb_color: [1, 2, 300] } },
+    { entity_id: 'light.b', state: 'on', attributes: { supported_color_modes: ['onoff'] } }];
+  const [a, b] = shapeStates(states);
+  assert.equal(shapeStates(states).length, 2);
+  assert.equal(shapeStates(states, [{ id: 'light.b', name: 'Shed' }])[0].name, 'Shed');
+  assert.deepEqual(a.rgb, [1, 2, 255]);
+  assert.equal(moodService(a, 'cosy')[2].color_temp_kelvin, 2700);
+  assert.equal(moodService(a, 'sing')[2].rgb_color.length, 3);
+  assert.deepEqual(moodService(b, 'sing')[2], { entity_id: 'light.b' });
+  assert.equal(moodService(a, 'off')[1], 'turn_off');
+  assert.equal(moodService(a, 'nope'), null);
 });

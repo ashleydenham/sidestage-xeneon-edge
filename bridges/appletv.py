@@ -52,10 +52,13 @@ class Bridge:
         rc = self.atv.remote_control
         if name == "seek":
             await rc.set_position(max(0, int(float(value))))
-        elif name in ("toggle", "next", "prev"):
-            await {"toggle": rc.play_pause, "next": rc.next, "prev": rc.previous}[name]()
         else:
-            return False
+            buttons = {"toggle": rc.play_pause, "next": rc.next, "prev": rc.previous, "up": rc.up, "down": rc.down,
+                       "left": rc.left, "right": rc.right, "select": rc.select, "menu": rc.menu, "home": rc.home,
+                       "volup": self.atv.audio.volume_up, "voldown": self.atv.audio.volume_down}
+            if name not in buttons:
+                return False
+            await buttons[name]()
         await self.read()
         return True
 

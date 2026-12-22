@@ -8,8 +8,9 @@ import { ROOT, loadConfig } from './config.mjs';
 import { Home } from './home.mjs';
 import { findLyrics, searchSongs } from './lyrics.mjs';
 import { Pc } from './pc.mjs';
+import { Tv } from './tv.mjs';
 
-const APPS = ['clock', 'sing', 'game', 'claude', 'home'];
+const APPS = ['clock', 'sing', 'game', 'claude', 'home', 'tv'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const PUBLIC = path.join(ROOT, 'public');
@@ -18,6 +19,7 @@ const config = loadConfig();
 const home = new Home(config.homeAssistant);
 const claude = config.claude.enabled ? new ClaudeHistory(config.claude) : null;
 const tv = { now: null, at: 0 };
+const tvRemote = new Tv(config.appleTv, home);
 const screens = new Set();
 let pc; // started once the port is ours
 let weather = null;
@@ -48,7 +50,7 @@ function nowPlaying() {
   const t = tv.now?.connected && tv.now.title ? {
     source: 'appletv', title: tv.now.title, artist: tv.now.artist || '', album: tv.now.album || '',
     duration: tv.now.duration || 0, position: tv.now.position || 0, at: tv.at, playing: Boolean(tv.now.playing),
-    canSeek: Boolean(tv.now.features?.seek), art: tv.now.art_id ? `/art/tv/${tv.now.art_id}` : null,
+    canSeek: Boolean(tv.now.features?.seek) || tvRemote.canSeek(tv.now.title), art: tv.now.art_id ? `/art/tv/${tv.now.art_id}` : null,
   } : null;
   const m = pc.media ? {
     source: 'pc', title: pc.media.title, artist: pc.media.artist || '', album: pc.media.album || '',
@@ -92,6 +94,7 @@ async function transport(cmd, value) {
     return true;
   }
   if (nowPlaying()?.source === 'appletv') {
+    if (cmd === 'seek' && !tv.now.features?.seek) return tvRemote.press('seek', value);
     const r = await fetch(`${config.appleTv.url}/cmd?${new URLSearchParams({ c: cmd, v: value ?? '' })}`,
       { signal: AbortSignal.timeout(8000) });
     const { ok } = await r.json();
@@ -125,7 +128,7 @@ function songState() {
 
 function fullState() {
   return { ...songState(), show, pc: pc.stats(), game: pc.game, claude: claude?.summary ?? null, weather,
-    home: home.state(), remote: config.remote.enabled ? { address: remoteAddress(), code } : null };
+    home: home.state(), tv: tvRemote.state(tv.now), remote: config.remote.enabled ? { address: remoteAddress(), code } : null };
 }
 
 function push() {
@@ -223,7 +226,9 @@ async function screenRequest(req, res) {
     // Other sites cannot send this header without permission.
     if (req.headers['x-sidestage'] !== '1') return send(res, 403, { error: 'Missing header' });
     const b = await readBody(req);
-    return answerPost(res, p === '/api/home' ? home.act(text(b.id), text(b.action, 20), b.value) : sharedPost(p, b));
+    if (p === '/api/home') return answerPost(res, home.act(text(b.id), text(b.action, 20), b.value));
+    if (p === '/api/tv') return answerPost(res, tvRemote.press(text(b.cmd, 20), b.value));
+    return answerPost(res, sharedPost(p, b));
   }
   if (p === '/api/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });

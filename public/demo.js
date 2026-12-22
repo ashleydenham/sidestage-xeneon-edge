@@ -46,6 +46,8 @@ const claude = {
     .map(([name, h]) => ({ name, ms: h * hour })),
   limits: { fiveHour: { used: 42, resetsAt: now + 2.2 * hour }, week: { used: 61, resetsAt: now + 52 * hour } },
 };
+const tv = { ready: true, name: 'Lounge Apple TV', on: true, power: true, volume: true, playing: true, title: 'Kitchen Light', by: 'The Spare Rooms', app: 'Music',
+  apps: ['Netflix', 'YouTube', 'Disney+', 'Music', 'TV', 'Spotify', 'Prime Video', 'Sing'] };
 const light = (id, name, level, dimmable = true) => ({ id: `light.${id}`, kind: 'light', name, level, on: level > 0, dimmable });
 const items = [
   light('kitchen', 'Kitchen', 100), light('lounge', 'Lounge', 45), light('hall', 'Hallway', 0), light('desk', 'Desk', 70),
@@ -67,7 +69,7 @@ function state() {
     lyrics: { key: 'demo', loading: false, error: null }, queue, show: { app: null, n: 0 },
     pc: { cpu: Math.min(99, wave(38, 12, 11)), memUsed: 19.4 * 1024 ** 3, memTotal: 32 * 1024 ** 3,
       gpu: { name: 'Graphics card', load: gpu, temp: Math.round(58 + gpu / 12), memUsed: 9120, memTotal: 12282, watts: 120 + gpu * 1.4 } },
-    game: { name: 'Lanterns of the Deep', startedAt: now - 1.7 * hour }, claude, home: { ready: true, error: null, items },
+    game: { name: 'Lanterns of the Deep', startedAt: now - 1.7 * hour }, claude, home: { ready: true, error: null, items }, tv: { ...tv },
     weather: { temp: 24.3, code: 2, high: 29, low: 17 }, remote: null,
   };
 }
@@ -82,6 +84,11 @@ export async function post(path, b) {
   if (path === '/api/transport' && (b.cmd === 'seek' || b.cmd === 'prev')) offset = (b.value || 0) - clockNow() + 68;
   if (path === '/api/queue') queue.push({ ...b, id: String(Math.random()) });
   if (path === '/api/unqueue') queue.splice(queue.findIndex((s) => s.id === b.id), 1);
+  if (path === '/api/tv') {
+    if (b.cmd === 'play') tv.playing = !tv.playing;
+    if (b.cmd === 'sleep' || b.cmd === 'wake') tv.on = b.cmd === 'wake';
+    if (b.cmd === 'app') tv.app = b.value;
+  }
   if (path === '/api/home') {
     const i = items.findIndex((x) => x.id === b.id);
     const x = { ...items[i] };

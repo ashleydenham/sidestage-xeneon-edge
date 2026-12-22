@@ -8,7 +8,7 @@ export const DATA = path.join(ROOT, 'data');
 const DEFAULTS = {
   port: 4747,
   remote: { enabled: false, port: 4748 },
-  appleTv: { url: 'http://127.0.0.1:8790' },
+  appleTv: { url: 'http://127.0.0.1:8790', entity: '', apps: [] },
   homeAssistant: { url: '', token: '', entities: [] },
   claude: { enabled: true, showTitles: true },
   weather: { latitude: null, longitude: null },

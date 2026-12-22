@@ -1,6 +1,6 @@
 # Sidestage
 
-Five full-screen touch apps for the Corsair Xeneon Edge: karaoke, games, Claude, Home Assistant and a clock.
+Six full-screen touch apps for the Corsair Xeneon Edge: karaoke, games, Claude, Home Assistant, an Apple TV remote and a clock.
 
 ![Sing: a lyric line filling with yellow as it is sung, with a map of the song below](docs/sing.png)
 
@@ -20,7 +20,11 @@ Sidestage runs on your own PC. It has no account and nothing to install besides 
 
 ![Home: a row of windows that light up, with blinds that show the brightness](docs/home.png)
 
-**Home** turns each light into a window. Tap it to switch the light. Drag up or down on a dimmable light to move the blind and set the brightness. Your Home Assistant scenes sit beside it.
+**Home** turns each light into a window. Tap it to switch the light. Drag up or down on a dimmable light to move the blind and set the brightness. The glass takes the colour of the real light. Your Home Assistant scenes sit beside it, or a few ready-made moods if you have none.
+
+![TV: a large pad to press or swipe, with buttons and apps beside it](docs/tv.png)
+
+**TV** is a remote for your Apple TV. Press the edges of the pad to move, press the middle to select, or swipe anywhere on it. Hold an edge to keep moving. With Home Assistant connected it also opens apps and wakes the TV.
 
 ![Clock: the time, with the weather, song, game and Claude session beside it](docs/clock.png)
 
@@ -45,8 +49,8 @@ Run `Start Sidestage.cmd -ServerOnly`, then add an iFrame widget to the Edge in 
 
 | Address | Shows |
 | --- | --- |
-| `http://127.0.0.1:4747/` | All five apps |
-| `http://127.0.0.1:4747/sing` | Only Sing (or `clock`, `game`, `claude`, `home`) |
+| `http://127.0.0.1:4747/` | All six apps |
+| `http://127.0.0.1:4747/sing` | Only Sing (or `clock`, `game`, `claude`, `home`, `tv`) |
 
 The layouts adapt to smaller slots. This route has been checked at those sizes in a browser, but not yet inside iCUE.
 
@@ -77,7 +81,11 @@ Set `remote.enabled` to `true`. The Sing screen then shows an address and a six-
 
 ### Home Assistant
 
-In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. To choose your own, list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`.
+In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. It never picks switches, because one may be the plug your PC or router runs on. To choose your own, list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`. To show a different name, use `{ "id": "light.kitchen", "name": "Kitchen" }`.
+
+### Apple TV remote
+
+If Home Assistant has the Apple TV integration, the remote finds your Apple TV by itself. If you have more than one, put the one you want in `appleTv.entity`, for example `"remote.lounge"`. Choose the app buttons with `appleTv.apps`, using the names shown on the TV. Without Home Assistant, the pad and buttons go through the Apple TV bridge described above.
 
 ### Claude
 

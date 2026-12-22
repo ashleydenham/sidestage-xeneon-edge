@@ -193,6 +193,8 @@ export function createHome() {
     const label = h('div', { class: 'level' });
     const node = h('button', { class: `pane ${item.offline ? 'offline' : ''}`, disabled: item.offline, 'data-id': item.id, 'aria-pressed': String(item.on), 'aria-label': item.name },
       h('div', { class: 'glass' }, blind, h('div', { class: 'bar' })), h('div', { class: 'sill' }), h('div', { class: 'name clip' }, item.name), label);
+    // The glass takes the colour of the real light when Home Assistant knows it.
+    if (item.rgb) node.style.setProperty('--glow', `rgb(${item.rgb.join(' ')})`);
     const paint = (v) => {
       node.classList.toggle('on', v > 0);
       blind.style.height = v > 0 ? `${(100 - v) * 0.9}%` : '0';
@@ -259,9 +261,10 @@ export function createHome() {
     const panes = items.filter((i) => ['light', 'switch', 'fan', 'input_boolean'].includes(i.kind));
     const scenes = items.filter((i) => ['scene', 'script'].includes(i.kind));
     const temps = items.filter((i) => i.kind === 'climate');
-    el.replaceChildren(h('div', { class: 'house' }, panes.slice(0, 10).map(pane)),
-      scenes.length || temps.length ? h('aside', {}, temps.slice(0, 1).map(climate), scenes.slice(0, 5).map((i) =>
-        h('button', { class: 'scene clip', onclick: () => post('/api/home', { id: i.id, action: 'tap' }) }, i.name))) : '');
+    el.replaceChildren(h('div', { class: `house ${panes.length < 5 ? 'few' : ''}` }, panes.slice(0, 10).map(pane)),
+      scenes.length || temps.length || s.home.moods?.length ? h('aside', {}, temps.slice(0, 1).map(climate), scenes.slice(0, 5).map((i) =>
+        h('button', { class: 'scene clip', onclick: () => post('/api/home', { id: i.id, action: 'tap' }) }, i.name)),
+      (s.home.moods || []).map((m) => h('button', { class: 'scene clip', onclick: () => post('/api/home', { id: m.id, action: 'mood' }) }, m.name))) : '');
     if (focused) el.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   return { el, update };

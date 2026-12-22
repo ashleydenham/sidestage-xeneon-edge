@@ -1,12 +1,13 @@
 import { DEMO, h, icon, listen, params, post } from './core.js';
 import { createClaude, createClock, createGame, createHome } from './panels.js';
 import { createSing } from './sing.js';
+import { createTv } from './tv.js';
 
-const NAMES = { clock: 'Clock', sing: 'Sing', game: 'Game', claude: 'Claude', home: 'Home' };
+const NAMES = { clock: 'Clock', sing: 'Sing', game: 'Game', claude: 'Claude', home: 'Home', tv: 'TV' };
 const stage = document.getElementById('stage');
 const rail = document.getElementById('rail');
 
-const apps = { clock: createClock(open), sing: createSing(), game: createGame(), claude: createClaude(), home: createHome() };
+const apps = { clock: createClock(open), sing: createSing(), game: createGame(), claude: createClaude(), home: createHome(), tv: createTv() };
 // /sing, /game and so on show one app without the rail, for an iCUE slot of its own.
 const single = Object.keys(NAMES).find((a) => a === location.pathname.split('/').pop() || a === params.get('only'));
 let current = null;
@@ -64,6 +65,7 @@ addEventListener('resize', () => { apps.sing.resize(); apps[current].shown?.(); 
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
+  if (current === 'tv' && apps.tv.key(e)) { e.preventDefault(); return; }
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') post('/api/transport', { cmd: 'toggle' });
   const app = Object.keys(NAMES)[Number(e.key) - 1];
   if (app && !single) open(app);
