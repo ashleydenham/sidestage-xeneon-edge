@@ -12,8 +12,8 @@
   --field: var(--clock);
   font-size: calc(100vh / 45);
 }
-body[data-app="clock"] { --field: var(--clock); --soft: #b9c8f2; }
-body[data-app="sing"] { --field: var(--sing); --soft: #bfa0d6; }
+body[data-app="clock"] { --field: var(--clock); --soft: #d6e0fc; }
+body[data-app="sing"] { --field: var(--sing); --soft: #bfa0d6; --unsung: #8868a3; }
 body[data-app="game"] { --field: var(--game); --soft: #9cc9cc; }
 body[data-app="claude"] { --field: var(--claude); --soft: #e8b5a4; --light: #ffb27d; }
 body[data-app="home"] { --field: var(--home); --soft: #a9c1e6; --light: #ffcb5c; }
@@ -37,7 +37,7 @@ button { cursor: pointer; }
 
 /* ---------- rail ---------- */
 #rail { flex: 0 0 8rem; display: flex; flex-direction: column; }
-#rail button { flex: 1; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: 1.25rem; color: rgb(255 255 255 / .82); }
+#rail button { flex: 1; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: 1.45rem; color: rgb(255 255 255 / .82); }
 #rail button[aria-current="page"] { color: #fff; background: var(--field) !important; }
 #rail svg { width: 2.6rem; height: 2.6rem; }
 #rail .auto { flex: .72; background: #000; font-size: 1.15rem; }
@@ -60,7 +60,7 @@ button { cursor: pointer; }
 .clock .left { flex: none; }
 .clock .right { flex: 1; min-width: 0; display: grid; }
 .clock .right button { text-align: left; padding: 1.1rem 0; min-width: 0; }
-.clock .right b { display: block; font-weight: 400; font-size: 3.9rem; line-height: 1.15; }
+.clock .right b { display: block; font-weight: 400; font-size: 4.4rem; line-height: 1.15; }
 .clock .right span { font-size: 1.8rem; color: var(--soft); }
 
 /* ---------- sing ---------- */
@@ -73,11 +73,12 @@ button { cursor: pointer; }
 .sing .nudge { display: flex; align-items: center; gap: .6rem; font-size: 1.4rem; }
 .lyric { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; position: relative; }
 .lyric .now { font-weight: 700; line-height: 1.08; text-wrap: balance; }
-.lyric .now span { --p: 0%; color: transparent; background: linear-gradient(var(--sung), var(--sung)) no-repeat 0 0 / var(--p) 100%, var(--soft); background-clip: text; -webkit-background-clip: text; padding-bottom: .14em; }
+.lyric .now span { --p: 0%; color: transparent; background: linear-gradient(var(--sung), var(--sung)) no-repeat 0 0 / var(--p) 100%, var(--unsung); background-clip: text; -webkit-background-clip: text; padding-bottom: .14em; }
 .lyric .next { font-size: 3.6rem; color: var(--soft); margin-top: 1.2rem; }
 .lyric .count { position: absolute; top: 1.4rem; left: 0; display: flex; gap: 1rem; }
 .lyric .count i { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--sung); }
 .lyric .count i.out { opacity: .18; }
+.lyric .who { position: absolute; top: 1.2rem; right: 0; font-size: 2rem; color: var(--sung); }
 .singer-0 { --sung: #ffd23f; }
 .singer-1 { --sung: #5fe6d2; }
 .sing footer { display: flex; align-items: center; gap: 1.2rem; height: 6rem; flex: none; }

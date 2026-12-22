@@ -83,11 +83,18 @@ export function createSing() {
       if (near) t = Math.max(0, near.t - 1.5 - nudge());
       post('/api/transport', { cmd: 'seek', value: t });
     };
+    const step = (e) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!by || !state.now.canSeek || !song.lines) return;
+      e.preventDefault();
+      const to = song.lines[Math.max(0, Math.min(song.lines.length - 1, line + by))];
+      post('/api/transport', { cmd: 'seek', value: Math.max(0, to.t - 1.5 - nudge()) });
+    };
     return h('footer', {},
       h('button', { class: 'round', 'aria-label': 'Previous', onclick: () => post('/api/transport', { cmd: 'prev' }) }, icon('prev')),
       parts.play,
       h('button', { class: 'round', 'aria-label': 'Next', onclick: () => post('/api/transport', { cmd: 'next' }) }, icon('next')),
-      h('div', { class: 'map', onclick: seek }, parts.map), parts.time);
+      h('div', { class: 'map', tabindex: state.now.canSeek ? '0' : null, role: state.now.canSeek ? 'group' : null, 'aria-label': state.now.canSeek ? 'Song position. Use the left and right arrow keys to move by a line.' : null, onclick: seek, onkeydown: step }, parts.map), parts.time);
   }
 
   function emptyView() {
@@ -112,10 +119,11 @@ export function createSing() {
       parts.count = h('div', { class: 'count' }, h('i'), h('i'), h('i'));
       parts.now = h('div', { class: 'now' });
       parts.next = h('div', { class: 'next clip' });
-      parts.lyric = h('div', { class: 'lyric' }, parts.count, parts.now, parts.next);
+      parts.who = h('div', { class: 'who' });
+      parts.lyric = h('div', { class: 'lyric' }, parts.count, parts.who, parts.now, parts.next);
       el.replaceChildren(header(), parts.lyric, footer());
     } else if (mode === 'plain') {
-      el.replaceChildren(header(), h('div', { class: 'plain' }, song.plain), footer());
+      el.replaceChildren(header(), h('div', { class: 'plain', tabindex: '0' }, song.plain), footer());
     } else {
       const waiting = state.lyrics.loading || (song.key !== state.lyrics.key && !state.lyrics.error);
       const words = state.lyrics.error || (waiting ? 'Finding the words'
@@ -123,7 +131,10 @@ export function createSing() {
       el.replaceChildren(header(), h('div', { class: 'empty' }, h('h1', {}, words),
         !waiting && !state.lyrics.error && !song.instrumental && h('p', {}, 'Lyrics come from LRCLIB, a free community library. You can add this song at lrclib.net.')), footer());
     }
-    if (picker) el.append(picker);
+    if (picker) {
+      for (const c of el.children) c.inert = true;
+      el.append(picker);
+    }
   }
 
   // ---------- drawing ----------
@@ -149,6 +160,8 @@ export function createSing() {
   function showLine(i) {
     line = i;
     const l = song.lines[i];
+    // Named as well as coloured, for anyone who cannot tell the two colours apart.
+    parts.who.textContent = duet ? `Singer ${singer(l) + 1}` : '';
     const words = l.words ? l.words.map((w) => w.text) : l.text.split(' ');
     parts.lyric.className = `lyric singer-${singer(l)}`;
     parts.words = words.map((w) => h('span', {}, w));
@@ -172,7 +185,7 @@ export function createSing() {
       const done = Math.max(0, Math.min(1, (t - l.t) / (l.end - l.t)));
       const colour = singer(l) ? '#5fe6d2' : '#ffd23f';
       c.globalAlpha = duet ? 0.38 : 1;
-      c.fillStyle = duet ? colour : '#74518c';
+      c.fillStyle = duet ? colour : '#8868a3';
       c.fillRect(x0, base - tall, x1 - x0, tall);
       c.globalAlpha = 1;
       c.fillStyle = colour;
@@ -207,6 +220,7 @@ export function createSing() {
 
   // ---------- song picker ----------
   function openPicker() {
+    const opener = document.activeElement;
     const input = h('input', { type: 'search', placeholder: 'Song or artist', 'aria-label': 'Song or artist', autocomplete: 'off' });
     const list = h('ul');
     const title = h('span', {}, 'Up next');
@@ -247,14 +261,20 @@ export function createSing() {
       search();
     };
     const key = (k, label = k, cls = '') => h('button', { class: cls, onclick: type(k), 'aria-label': k === ' ' ? 'Space' : k === 'back' ? 'Delete' : k }, label);
-    const close = () => { picker.remove(); picker = null; };
-    picker = h('div', { class: 'picker' },
+    const close = () => {
+      picker.remove();
+      picker = null;
+      for (const c of el.children) c.inert = false;
+      (opener?.isConnected ? opener : [...el.querySelectorAll('.pill')].at(-1))?.focus({ preventScroll: true });
+    };
+    picker = h('div', { class: 'picker', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Songs', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
       h('div', {}, input, h('div', { class: 'keys' },
         ...['1234567890', 'qwertyuiop', "asdfghjkl'"].map((r) => h('div', {}, [...r].map((k) => key(k)))),
         h('div', {}, [...'zxcvbnm'].map((k) => key(k)), key('back', 'Delete', 'wide')),
         h('div', {}, key('clear', 'Clear', 'wide'), key(' ', 'Space', 'wide')))),
       h('div', { class: 'side' }, h('div', { class: 'bar' }, title, h('button', { class: 'pill', onclick: close }, 'Close')), list));
     showQueue();
+    for (const c of el.children) c.inert = true;
     el.append(picker);
     input.focus({ preventScroll: true });
   }

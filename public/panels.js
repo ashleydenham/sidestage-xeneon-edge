@@ -172,7 +172,7 @@ export function createHome() {
     const level = item.kind === 'light' ? item.level : item.on ? 100 : 0;
     const blind = h('div', { class: 'blind' });
     const label = h('div', { class: 'level' });
-    const node = h('button', { class: `pane ${item.offline ? 'offline' : ''}`, disabled: item.offline, 'aria-pressed': String(item.on), 'aria-label': item.name },
+    const node = h('button', { class: `pane ${item.offline ? 'offline' : ''}`, disabled: item.offline, 'data-id': item.id, 'aria-pressed': String(item.on), 'aria-label': item.name },
       h('div', { class: 'glass' }, blind, h('div', { class: 'bar' })), h('div', { class: 'sill' }), h('div', { class: 'name clip' }, item.name), label);
     const paint = (v) => {
       node.classList.toggle('on', v > 0);
@@ -204,6 +204,14 @@ export function createHome() {
       paint(level > 0 ? 0 : 100);
       post('/api/home', { id: item.id, action: 'tap' });
     });
+    node.addEventListener('keydown', (e) => {
+      const by = { ArrowUp: 10, ArrowDown: -10 }[e.key];
+      if (!by || !item.dimmable) return;
+      e.preventDefault();
+      value = Math.max(0, Math.min(100, value + by));
+      paint(value);
+      post('/api/home', { id: item.id, action: 'level', value });
+    });
     return node;
   }
 
@@ -228,12 +236,14 @@ export function createHome() {
         !error && h('p', {}, 'In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it and your Home Assistant address in config.json in the Sidestage folder, then restart Sidestage.')));
       return;
     }
+    const focused = document.activeElement?.dataset.id;
     const panes = items.filter((i) => ['light', 'switch', 'fan', 'input_boolean'].includes(i.kind));
     const scenes = items.filter((i) => ['scene', 'script'].includes(i.kind));
     const temps = items.filter((i) => i.kind === 'climate');
     el.replaceChildren(h('div', { class: 'house' }, panes.slice(0, 10).map(pane)),
       scenes.length || temps.length ? h('aside', {}, temps.slice(0, 1).map(climate), scenes.slice(0, 5).map((i) =>
         h('button', { class: 'scene clip', onclick: () => post('/api/home', { id: i.id, action: 'tap' }) }, i.name))) : '');
+    if (focused) el.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   return { el, update };
 }

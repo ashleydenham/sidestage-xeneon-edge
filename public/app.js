@@ -29,11 +29,10 @@ function open(app) {
 }
 
 rail.append(...Object.entries(NAMES).map(([id, name]) => h('button', { 'data-app': id, style: { background: `var(--${id})` }, onclick: () => open(id) }, icon(id), name)),
-  h('button', { class: 'auto', 'aria-pressed': String(auto), 'aria-label': 'Switch apps by itself', onclick: (e) => {
+  h('button', { class: 'auto', title: 'Switch apps when a song or game starts', onclick: (e) => {
     auto = !auto;
     try { localStorage.setItem('auto', auto ? 'on' : 'off'); } catch { /* private window */ }
     e.currentTarget.textContent = auto ? 'Auto on' : 'Auto off';
-    e.currentTarget.setAttribute('aria-pressed', String(auto));
   } }, auto ? 'Auto on' : 'Auto off'));
 document.body.classList.toggle('solo-app', Boolean(single));
 
