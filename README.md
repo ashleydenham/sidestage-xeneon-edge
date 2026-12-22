@@ -8,15 +8,15 @@ Sidestage runs on your own PC. It has no account and nothing to install besides 
 
 ## The apps
 
-**Sing** shows the words to whatever is playing, as large as they will fit, and fills them in as you sing. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. Duet splits the song between two singers. You can also search for a song and sing it without a player.
+**Sing** shows the words to whatever is playing, as large as they will fit, and fills them in as you sing. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. You can also search for a song and sing it without a player.
 
 ![Game: graphics card load above a centre line and processor load below](docs/game.png)
 
 **Game** opens when a game starts. It shows how long you have been playing and how hard the PC is working.
 
-![Claude: time today, a timeline of sessions and a 30-day breakdown](docs/claude.png)
+![Claude: whose turn it is, a timeline of today's sessions and a strip showing 30 days of use](docs/claude.png)
 
-**Claude** shows your Claude Code sessions today, which one is waiting for you, and what you have used Claude for over the last 30 days.
+**Claude** tells you whose turn it is. It names the Claude Code session that is waiting for you, then shows today's sessions and what you have used Claude for over the last 30 days.
 
 ![Home: a row of windows that light up, with blinds that show the brightness](docs/home.png)
 
@@ -24,7 +24,7 @@ Sidestage runs on your own PC. It has no account and nothing to install besides 
 
 ![Clock: the time, with the weather, song, game and Claude session beside it](docs/clock.png)
 
-**Clock** shows the time and what is going on in the other apps. Its colour follows the time of day.
+**Clock** shows the time and what is going on in the other apps. Its colour follows the time of day, and the strip along the bottom is the whole day with a mark at now.
 
 With **Auto on**, Sidestage switches to Sing when a song with timed lyrics starts, and to Game when a game starts.
 

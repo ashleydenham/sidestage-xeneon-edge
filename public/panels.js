@@ -15,7 +15,13 @@ export function createClock(open) {
   const time = h('div', { class: 'time' });
   const date = h('div', { class: 'date' });
   const right = h('div', { class: 'right' });
-  const el = h('section', { class: 'app clock' }, h('div', { class: 'left' }, time, date), right);
+  // The day from midnight to midnight. The band for now is the same colour as the screen, so the
+  // present opens upwards into it and the rest of the day lies on either side.
+  const hourName = (hour) => new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: 'numeric' });
+  const mark = h('i');
+  const day = h('div', { class: 'day', 'aria-hidden': 'true' }, SKY.map(([hour, colour], n) =>
+    h('div', { style: { 'flex-grow': String((SKY[n + 1]?.[0] ?? 24) - hour), background: colour } }, hour ? hourName(hour) : '')), mark);
+  const el = h('section', { class: 'app clock' }, h('div', { class: 'left' }, time, date), right, day);
   let last = '';
   function tick() {
     const d = new Date();
@@ -23,6 +29,7 @@ export function createClock(open) {
     time.textContent = bits.filter((b) => ['hour', 'minute'].includes(b.type)).map((b) => b.value).join(':');
     date.textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     document.documentElement.style.setProperty('--clock', SKY.findLast(([hour]) => hour <= d.getHours())[1]);
+    mark.style.left = `${((d.getHours() * 60 + d.getMinutes()) / 1440) * 100}%`;
   }
   function update(s) {
     tick();
@@ -133,6 +140,19 @@ export function createClaude() {
   const limit = (label, l) => l && h('div', {}, `${label}: ${Math.round(l.used)}% used`, meter(l.used / 100),
     h('span', { class: 'soft' }, `Resets ${new Date(l.resetsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`));
 
+  /** The first thing to know from across the room: whose turn is it? */
+  function turn(today) {
+    const waiting = today.filter((t) => t.state === 'waiting');
+    const working = today.filter((t) => t.state === 'working');
+    const busy = working.length === 1 ? `Claude is still working on ${working[0].name}` : `Claude is still working on ${working.length} others`;
+    if (waiting.length) {
+      const more = waiting.length > 1 && `${waiting.length - 1} more waiting for you`;
+      return [`Your turn: ${waiting[0].name}`, more || (working.length ? busy : '')];
+    }
+    if (working.length) return [`Claude is working on ${working[0].name}`, working.length > 1 ? `And ${working.length - 1} more` : ''];
+    return ['Nothing is running', today.length ? `Last session: ${today[0].name}` : 'Start a session and it will show up here.'];
+  }
+
   function update(s) {
     const c = s.claude;
     const id = JSON.stringify(c) + Math.floor(Date.now() / 60000);
@@ -146,18 +166,17 @@ export function createClaude() {
     const to = Date.now();
     const first = Math.min(...c.today.flatMap((t) => t.slots), to - 3600e3);
     const from = new Date(first).setMinutes(0, 0, 0);
-    const total = c.topics.reduce((n, t) => n + t.ms, 0) || 1;
+    const [headline, also] = turn(c.today);
     el.replaceChildren(
-      h('section', { class: 'lead' }, h('h2', {}, 'With Claude today'), h('div', { class: 'big' }, hoursMinutes(c.activeMsToday)),
-        h('p', {}, `${c.sessionsToday} ${c.sessionsToday === 1 ? 'session' : 'sessions'}, ${c.tokensToday.toLocaleString()} tokens written`),
+      h('section', { class: 'lead' }, h('h1', {}, headline), h('p', { class: 'also' }, also),
+        h('p', { class: 'sum' }, `${hoursMinutes(c.activeMsToday)} today in ${c.sessionsToday} ${c.sessionsToday === 1 ? 'session' : 'sessions'}, ${c.tokensToday.toLocaleString()} tokens written`),
         c.limits && h('div', { class: 'limits' }, limit('5-hour limit', c.limits.fiveHour), limit('Weekly limit', c.limits.week))),
-      h('section', {}, h('h2', {}, 'Today'),
-        c.today.length ? h('div', { class: 'lanes' }, c.today.map((t) => lane(t, from, to, c.slotMs)))
-          : h('div', { class: 'lanes soft' }, h('p', {}, 'Nothing yet today.')),
+      h('section', { class: 'day' },
+        h('div', { class: 'lanes' }, c.today.map((t) => lane(t, from, to, c.slotMs))),
         h('div', { class: 'hours' }, h('span', {}, timeOf(from)), h('span', {}, 'Now'))),
-      h('section', {}, h('h2', {}, 'What you use Claude for'),
-        h('div', { class: 'topics' }, c.topics.slice(0, 7).map((t) => h('div', {}, h('span', {}, t.name), h('span', { class: 'soft' }, hoursMinutes(t.ms)), meter(t.ms / total)))),
-        h('div', { class: 'hours' }, h('span', {}, 'Last 30 days'))));
+      c.topics.length > 0 && h('section', { class: 'uses' }, h('h2', {}, 'What you used Claude for in the last 30 days'),
+        h('div', { class: 'strip' }, c.topics.slice(0, 7).map((t) => h('div', { style: { 'flex-grow': String(t.ms / 60000) } },
+          h('span', {}, t.name), h('b', {}, hoursMinutes(t.ms)))))));
   }
   return { el, update };
 }

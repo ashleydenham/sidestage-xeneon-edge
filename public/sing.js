@@ -16,6 +16,8 @@ export function createSing() {
   let duet = store.get('duet', false);
   let parts = {};
   let picker = null;
+  let timing = false; // whether the lyric timing buttons are open
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   const nudgeKey = () => `nudge-${state?.now?.source}`;
   const nudge = () => store.get(nudgeKey(), 0);
@@ -60,8 +62,13 @@ export function createSing() {
       now.art && h('img', { class: 'art', src: now.art, alt: '' }),
       h('div', { class: 'what' }, h('b', { class: 'clip' }, now.title), h('span', { class: 'clip' }, now.artist)),
       song.lines && h('div', { class: 'nudge' },
-        h('button', { class: 'pill', 'aria-label': 'Lyrics later', onclick: move(-0.2) }, 'Later'), value,
-        h('button', { class: 'pill', 'aria-label': 'Lyrics sooner', onclick: move(0.2) }, 'Sooner')),
+        timing && [h('button', { class: 'pill', 'aria-label': 'Lyrics later', onclick: move(-0.2) }, 'Later'), value,
+          h('button', { class: 'pill', 'aria-label': 'Lyrics sooner', onclick: move(0.2) }, 'Sooner')],
+        h('button', { class: 'pill timing', 'aria-expanded': String(timing), onclick: () => {
+          timing = !timing;
+          el.querySelector('header').replaceWith(header());
+          el.querySelector('.timing').focus({ preventScroll: true });
+        } }, timing ? 'Done' : 'Timing')),
       song.lines && h('button', { class: 'pill', 'aria-pressed': String(duet), onclick: () => {
         duet = !duet; store.set('duet', duet); shown = null; render();
       } }, 'Duet'),
@@ -142,6 +149,7 @@ export function createSing() {
   function fit(node) {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const width = parts.lyric.clientWidth;
+    const room = parts.lyric.clientHeight - parseFloat(getComputedStyle(parts.lyric).paddingTop) - parts.next.offsetHeight - rem * 1.2;
     const set = (size, stretch, wrap) => {
       node.style.fontSize = `${size * rem}px`;
       node.style.fontStretch = `${stretch}%`;
@@ -153,21 +161,42 @@ export function createSing() {
     }
     for (let size = 9.5; size >= 5; size -= 0.5) {
       set(size, 75, true);
-      if (node.offsetHeight <= size * rem * 2.6 && node.scrollWidth <= width) return;
+      if (node.offsetHeight <= Math.min(room, size * rem * 2.6) && node.scrollWidth <= width) return;
     }
   }
 
+  /** The next line is what everyone reads ahead to, so it is shown whole when it can be. */
+  function fitNext(node) {
+    for (const [size, stretch] of [[5.4, 100], [5.4, 75], [4.2, 75], [3.4, 75], [2.8, 75]]) {
+      node.style.fontSize = `${size}rem`;
+      node.style.fontStretch = `${stretch}%`;
+      if (node.scrollWidth <= node.clientWidth) return;
+    }
+  }
+
+  const afterBreak = (i) => song.lines[i].t - (song.lines[i - 1]?.end ?? 0) > 3.2;
+
   function showLine(i) {
+    const from = i === line + 1 && line >= 0 && !calm.matches ? parts.next.getBoundingClientRect() : null;
+    const fromSize = parseFloat(getComputedStyle(parts.next).fontSize);
     line = i;
     const l = song.lines[i];
     // Named as well as coloured, for anyone who cannot tell the two colours apart.
     parts.who.textContent = duet ? `Singer ${singer(l) + 1}` : '';
     const words = l.words ? l.words.map((w) => w.text) : l.text.split(' ');
-    parts.lyric.className = `lyric singer-${singer(l)}`;
+    parts.lyric.className = `lyric singer-${singer(l)} ${duet || afterBreak(i) ? 'cued' : ''}`;
     parts.words = words.map((w) => h('span', {}, w));
     parts.now.replaceChildren(...parts.words.flatMap((s, n) => (n ? [' ', s] : [s])));
     parts.next.textContent = song.lines[i + 1]?.text || '';
+    fitNext(parts.next);
     fit(parts.now);
+    if (from) {
+      // The next line rises into place, so the eye follows it up instead of hunting for it.
+      const to = parts.now.getBoundingClientRect();
+      parts.now.animate([{ transformOrigin: '0 0', transform: `translateY(${from.top - to.top}px) scale(${fromSize / parseFloat(parts.now.style.fontSize)})` },
+        { transformOrigin: '0 0', transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      parts.next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 160, fill: 'backwards' });
+    }
   }
 
   function drawMap(t) {
@@ -213,8 +242,7 @@ export function createSing() {
     parts.words.forEach((s, n) => s.style.setProperty('--p', `${fill[n] * 100}%`));
     // Count in when there was a break before this line.
     const wait = l.t - t;
-    const breakBefore = l.t - (song.lines[i - 1]?.end ?? 0) > 3.2;
-    parts.count.style.visibility = wait > 0 && breakBefore ? 'visible' : 'hidden';
+    parts.count.style.visibility = wait > 0 && afterBreak(i) ? 'visible' : 'hidden';
     [...parts.count.children].forEach((d, n) => d.classList.toggle('out', wait < 3 - n));
   }
 
