@@ -1,0 +1,10 @@
+{
+  "name": "sidestage-edge",
+  "version": "0.1.0",
+  "description": "Karaoke, game, Claude, home and clock apps for the Corsair Xeneon Edge touchscreen",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server/index.mjs", "test": "node --test \"test/*.test.mjs\"" }
+}

@@ -1,0 +1,102 @@
+// Made-up data, so the apps can be tried with nothing connected. Open /?demo to see it.
+// The song was written for this demo and is covered by the same licence as the code.
+const LINES = [
+  [4, 'Leave the kitchen light on, I am coming home'],
+  [8.2, 'Shoes beside the doorway, rain on every stone'],
+  [12.4, 'Half a tune is playing from another room'],
+  [16.6, 'You were never quiet, so I sing it too'],
+  [21, ''],
+  [27, 'Turn it up, turn it up'],
+  [29.6, 'Let the neighbours learn the words'],
+  [32.8, 'Turn it up, turn it up'],
+  [35.4, 'We are louder than we ever were'],
+  [39.5, ''],
+  [44, 'Leave the kitchen light on, leave the window wide'],
+  [48.2, 'Every song we ruined kept the cold outside'],
+  [52.4, 'Pass me the good microphone, the one shaped like a spoon'],
+  [57, 'We can hold the last note underneath the moon'],
+  [62, ''],
+];
+const LYRICS = { key: 'demo', lines: LINES.map(([t, text]) => ({ t, text })), plain: null };
+const began = performance.now();
+const jump = Number(new URLSearchParams(location.search).get('t'));
+let offset = Number.isFinite(jump) && jump > 0 ? jump : 9;
+let playing = true;
+let heldAt = 0;
+const queue = [{ id: 'q1', title: 'Second Kettle', artist: 'The Spare Rooms', duration: 201 }];
+const clockNow = () => (playing ? (performance.now() - began) / 1000 : heldAt);
+const position = () => (offset + clockNow()) % 68;
+
+const hour = 3600e3;
+const today = (h, m = 0) => new Date().setHours(h, m, 0, 0);
+const run = (from, minutes) => Array.from({ length: Math.ceil(minutes / 5) }, (_, i) => from + i * 300e3);
+const now = Date.now();
+const start = Math.max(today(0, 5), now - 9 * hour);
+const at = (share) => Math.floor((start + (now - start) * share) / 300e3) * 300e3;
+const claude = {
+  slotMs: 300e3, sessionsToday: 5, activeMsToday: 3.4 * hour, tokensToday: 184200,
+  today: [
+    { id: '1', name: 'Karaoke app for the Edge', slots: [...run(at(0.62), 45), ...run(at(0.9), 40)], last: now, state: 'working' },
+    { id: '2', name: 'Plan the garden lights', slots: [...run(at(0.7), 30), ...run(at(0.88), 20)], last: now - 9 * 60e3, state: 'waiting' },
+    { id: '3', name: 'Camera mount for the shelf', slots: run(at(0.4), 70), last: at(0.55), state: 'done' },
+    { id: '4', name: 'Fix the lamp automation', slots: [...run(at(0.18), 30), ...run(at(0.33), 25)], last: at(0.37), state: 'done' },
+    { id: '5', name: 'Best build for my sorcerer', slots: run(at(0.02), 35), last: at(0.1), state: 'done' },
+  ],
+  topics: [['Smart home and servers', 21], ['Setting up computers', 14], ['Making and 3D printing', 9], ['Games', 6], ['Music and TV', 5], ['Writing', 2]]
+    .map(([name, h]) => ({ name, ms: h * hour })),
+  limits: { fiveHour: { used: 42, resetsAt: now + 2.2 * hour }, week: { used: 61, resetsAt: now + 52 * hour } },
+};
+const light = (id, name, level, dimmable = true) => ({ id: `light.${id}`, kind: 'light', name, level, on: level > 0, dimmable });
+const items = [
+  light('kitchen', 'Kitchen', 100), light('lounge', 'Lounge', 45), light('hall', 'Hallway', 0), light('desk', 'Desk', 70),
+  light('bedroom', 'Bedroom', 0), light('workshop', 'Workshop', 85), light('porch', 'Porch', 100, false),
+  { id: 'switch.stage', kind: 'switch', name: 'Party lights', on: true },
+  { id: 'scene.karaoke', kind: 'scene', name: 'Karaoke night' }, { id: 'scene.game', kind: 'scene', name: 'Game time' },
+  { id: 'scene.movie', kind: 'scene', name: 'Movie' }, { id: 'scene.bed', kind: 'scene', name: 'Goodnight' },
+  { id: 'climate.lounge', kind: 'climate', name: 'Lounge', now: 21.5, target: 21, mode: 'heat' },
+];
+let tick = 0;
+const wave = (base, size, speed) => base + size * Math.sin(tick / speed) + size * 0.5 * Math.sin(tick / (speed * 0.31)) + Math.random() * 4;
+let listener;
+
+function state() {
+  tick += 1;
+  const gpu = Math.min(99, wave(78, 11, 17));
+  return {
+    now: { source: 'solo', title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68, position: position(), playing, canSeek: true, art: null },
+    lyrics: { key: 'demo', loading: false, error: null }, queue, show: { app: null, n: 0 },
+    pc: { cpu: Math.min(99, wave(38, 12, 11)), memUsed: 19.4 * 1024 ** 3, memTotal: 32 * 1024 ** 3,
+      gpu: { name: 'Graphics card', load: gpu, temp: Math.round(58 + gpu / 12), memUsed: 9120, memTotal: 12282, watts: 120 + gpu * 1.4 } },
+    game: { name: 'Lanterns of the Deep', startedAt: now - 1.7 * hour }, claude, home: { ready: true, error: null, items },
+    weather: { temp: 24.3, code: 2, high: 29, low: 17 }, remote: null,
+  };
+}
+
+export const get = async (path) => (path.startsWith('/api/lyrics') ? LYRICS : [
+  { title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68 }, { title: 'Second Kettle', artist: 'The Spare Rooms', duration: 201 }]);
+
+export async function post(path, b) {
+  if (path === '/api/transport' && b.cmd === 'toggle') {
+    if (playing) { heldAt = clockNow(); playing = false; } else { playing = true; offset += heldAt - clockNow(); }
+  }
+  if (path === '/api/transport' && (b.cmd === 'seek' || b.cmd === 'prev')) offset = (b.value || 0) - clockNow() + 68;
+  if (path === '/api/queue') queue.push({ ...b, id: String(Math.random()) });
+  if (path === '/api/unqueue') queue.splice(queue.findIndex((s) => s.id === b.id), 1);
+  if (path === '/api/home') {
+    const i = items.findIndex((x) => x.id === b.id);
+    const x = { ...items[i] };
+    if (b.action === 'level') { x.level = b.value; x.on = b.value > 0; }
+    if (b.action === 'temperature') x.target = b.value;
+    if (b.action === 'tap' && x.kind !== 'scene') { x.on = !x.on; if (x.kind === 'light') x.level = x.on ? 100 : 0; }
+    items[i] = x;
+  }
+  listener?.(state());
+  return true;
+}
+
+export function listen(f) {
+  listener = f;
+  // Fill the chart first, so it does not start empty.
+  setTimeout(() => { for (let i = 0; i < 180; i += 1) f(state()); }, 0);
+  setInterval(() => f(state()), 1000);
+}

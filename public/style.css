@@ -1,0 +1,181 @@
+/* Each app is one flat field of colour, like a stage light. The rail shows all five,
+   and the open app's colour runs straight into the stage. 1rem = 16px on the 720px-high Edge. */
+:root {
+  --clock: #1d3b8b;
+  --sing: #2b0e3f;
+  --game: #04343a;
+  --claude: #4a1a10;
+  --home: #0f2c57;
+  --text: #fbf5ff;
+  --soft: #cdb2e0;
+  --light: #ffd23f;
+  --field: var(--clock);
+  font-size: calc(100vh / 45);
+}
+body[data-app="clock"] { --field: var(--clock); --soft: #b9c8f2; }
+body[data-app="sing"] { --field: var(--sing); --soft: #bfa0d6; }
+body[data-app="game"] { --field: var(--game); --soft: #9cc9cc; }
+body[data-app="claude"] { --field: var(--claude); --soft: #e8b5a4; --light: #ffb27d; }
+body[data-app="home"] { --field: var(--home); --soft: #a9c1e6; --light: #ffcb5c; }
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  display: flex;
+  background: var(--field);
+  color: var(--text);
+  font-family: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; color: inherit; border: 0; background: none; }
+button { cursor: pointer; }
+:focus-visible { outline: .25rem solid var(--light); outline-offset: -.25rem; }
+
+/* ---------- rail ---------- */
+#rail { flex: 0 0 8rem; display: flex; flex-direction: column; }
+#rail button { flex: 1; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: 1.25rem; color: rgb(255 255 255 / .82); }
+#rail button[aria-current="page"] { color: #fff; background: var(--field) !important; }
+#rail svg { width: 2.6rem; height: 2.6rem; }
+#rail .auto { flex: .72; background: #000; font-size: 1.15rem; }
+.solo-app #rail { display: none; }
+#stage { flex: 1; min-width: 0; position: relative; }
+.app { position: absolute; inset: 0; padding: 2.4rem 3.5rem; }
+#notice { position: fixed; right: 2rem; top: 2rem; max-width: 46rem; padding: 1.1rem 1.8rem; background: var(--text); color: #1a1023; font-size: 1.5rem; z-index: 5; }
+
+.pill { min-height: 4rem; min-width: 4rem; padding: 0 1.6rem; font-size: 1.6rem; border-radius: 2rem; background: rgb(255 255 255 / .13); }
+.pill[aria-pressed="true"], .pill.main { background: var(--light); color: #23102e; }
+.round { width: 4.6rem; height: 4.6rem; border-radius: 50%; display: grid; place-content: center; background: rgb(255 255 255 / .13); }
+.round svg { width: 2rem; height: 2rem; fill: currentColor; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soft { color: var(--soft); }
+
+/* ---------- clock ---------- */
+.clock { display: flex; align-items: center; gap: 6rem; }
+.clock .time { font-size: 27rem; line-height: .8; font-weight: 300; letter-spacing: -.03em; margin-top: 2rem; }
+.clock .date { font-size: 3rem; margin-top: 3.6rem; }
+.clock .left { flex: none; }
+.clock .right { flex: 1; min-width: 0; display: grid; }
+.clock .right button { text-align: left; padding: 1.1rem 0; min-width: 0; }
+.clock .right b { display: block; font-weight: 400; font-size: 3.9rem; line-height: 1.15; }
+.clock .right span { font-size: 1.8rem; color: var(--soft); }
+
+/* ---------- sing ---------- */
+.sing { display: flex; flex-direction: column; }
+.sing header { display: flex; align-items: center; gap: 1.4rem; height: 5rem; flex: none; }
+.sing header .art { width: 5rem; height: 5rem; object-fit: cover; flex: none; }
+.sing header .what { flex: 1; min-width: 0; }
+.sing header .what b { display: block; font-weight: 600; font-size: 2rem; }
+.sing header .what span { font-size: 1.5rem; color: var(--soft); }
+.sing .nudge { display: flex; align-items: center; gap: .6rem; font-size: 1.4rem; }
+.lyric { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; position: relative; }
+.lyric .now { font-weight: 700; line-height: 1.08; text-wrap: balance; }
+.lyric .now span { --p: 0%; color: transparent; background: linear-gradient(var(--sung), var(--sung)) no-repeat 0 0 / var(--p) 100%, var(--soft); background-clip: text; -webkit-background-clip: text; padding-bottom: .14em; }
+.lyric .next { font-size: 3.6rem; color: var(--soft); margin-top: 1.2rem; }
+.lyric .count { position: absolute; top: 1.4rem; left: 0; display: flex; gap: 1rem; }
+.lyric .count i { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--sung); }
+.lyric .count i.out { opacity: .18; }
+.singer-0 { --sung: #ffd23f; }
+.singer-1 { --sung: #5fe6d2; }
+.sing footer { display: flex; align-items: center; gap: 1.2rem; height: 6rem; flex: none; }
+.map { flex: 1; height: 100%; position: relative; }
+.map canvas { width: 100%; height: 100%; display: block; }
+.sing .clock-text { font-size: 1.5rem; color: var(--soft); min-width: 8.5rem; text-align: right; }
+.plain { flex: 1; min-height: 0; margin: 1.2rem 0; columns: 34rem; column-gap: 4rem; column-fill: auto; overflow-x: auto; overflow-y: hidden; font-size: 2.1rem; line-height: 1.4; white-space: pre-wrap; touch-action: pan-x; }
+.empty { flex: 1; display: grid; align-content: center; gap: 1.6rem; justify-items: start; max-width: 100rem; }
+.empty h1 { font-size: 6.4rem; font-weight: 600; line-height: 1.05; }
+.empty p { font-size: 2.1rem; line-height: 1.45; color: var(--soft); max-width: 72ch; }
+
+.picker { position: absolute; inset: 0; background: var(--field); display: grid; grid-template-columns: 58rem 1fr; gap: 3.5rem; padding: 2.4rem 3.5rem; z-index: 2; }
+.picker input { width: 100%; height: 5.4rem; font-size: 2.6rem; border-bottom: .2rem solid var(--soft); outline: none; }
+.picker input::placeholder { color: var(--soft); }
+.keys { display: grid; gap: .6rem; margin-top: 1.4rem; }
+.keys div { display: flex; gap: .6rem; }
+.keys button { flex: 1; height: 6.1rem; font-size: 2.1rem; background: rgb(255 255 255 / .1); }
+.keys button.wide { flex: 2.4; }
+.picker .side { min-width: 0; display: flex; flex-direction: column; }
+.picker .bar { display: flex; justify-content: space-between; align-items: center; font-size: 2rem; min-height: 5.4rem; }
+.picker ul { list-style: none; padding: 0; overflow-y: auto; flex: 1; touch-action: pan-y; }
+.picker li { display: flex; align-items: center; gap: 1rem; padding: .7rem 0; }
+.picker li .song { flex: 1; min-width: 0; text-align: left; }
+.picker li b { display: block; font-size: 2.2rem; font-weight: 600; }
+.picker li span { font-size: 1.5rem; color: var(--soft); }
+
+/* ---------- game ---------- */
+.game { display: grid; grid-template-columns: 38rem 1fr 25rem; gap: 3.5rem; }
+.game .who { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.game .who h1 { font-size: 4.6rem; line-height: 1.04; font-weight: 700; }
+.game .who .big { font-size: 9.6rem; line-height: .9; font-weight: 300; }
+.game .who .soft { font-size: 1.7rem; }
+.game canvas { width: 100%; height: 100%; display: block; }
+.game .plot { min-width: 0; min-height: 0; position: relative; }
+.game dl { display: flex; flex-direction: column; justify-content: space-between; }
+.game dt { font-size: 1.6rem; color: var(--soft); }
+.game dd { margin: 0; font-size: 4.4rem; line-height: 1.05; }
+.game dd small { font-size: 1.9rem; color: var(--soft); }
+.game .hot { color: #ff9d80; }
+
+/* ---------- claude ---------- */
+.claude { display: grid; grid-template-columns: 31rem 1fr 43rem; gap: 4rem; }
+.claude h2 { font-size: 1.9rem; font-weight: 600; }
+.claude > section { min-width: 0; display: flex; flex-direction: column; }
+.claude .big { font-size: 8.4rem; line-height: 1; font-weight: 300; margin-top: .8rem; }
+.claude .lead p { font-size: 1.7rem; line-height: 1.45; color: var(--soft); margin-top: .6rem; }
+.claude .limits { margin-top: auto; display: grid; gap: 1.4rem; font-size: 1.7rem; }
+.limits .soft { display: block; font-size: 1.5rem; margin-top: .4rem; }
+.meter { height: 1rem; margin-top: .6rem; background: rgb(255 255 255 / .16); }
+.meter i { display: block; height: 100%; background: var(--light); }
+.lanes { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 1rem; gap: .6rem; }
+.lane { flex: 1; max-height: 6.4rem; }
+.lane .name { font-size: 1.65rem; display: flex; gap: 1.2rem; justify-content: space-between; }
+.lane .name em { font-style: normal; flex: none; color: var(--soft); }
+.lane .name em.live { color: var(--light); }
+.lane .track { height: 1.5rem; margin-top: .4rem; position: relative; background: rgb(255 255 255 / .09); }
+.lane .track i { position: absolute; top: 0; bottom: 0; background: var(--light); }
+.hours { display: flex; justify-content: space-between; font-size: 1.4rem; color: var(--soft); }
+.topics { flex: 1; display: flex; flex-direction: column; justify-content: space-between; margin: 1.4rem 0 1.2rem; }
+.topics div { display: grid; grid-template-columns: 1fr auto; font-size: 1.75rem; }
+.topics .meter { grid-column: 1 / -1; margin-top: .4rem; }
+
+/* ---------- home: a lit window for every light, with the blind set by its brightness ---------- */
+.home { display: flex; gap: 3.5rem; }
+.house { flex: 1; min-width: 0; display: flex; gap: 1.8rem; }
+.pane { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; touch-action: none; max-width: 22rem; }
+.pane .glass { flex: 1; position: relative; border: .7rem solid #dfe9fb; background: #0a1f40; overflow: hidden; }
+.pane.on .glass { background: var(--light); }
+.pane .blind { position: absolute; inset: 0 0 auto; background: repeating-linear-gradient(#dfe9fb 0 1.5rem, #b7c9e8 1.5rem 1.7rem); transition: height .15s; }
+.pane .bar { position: absolute; left: 0; right: 0; top: 50%; height: .5rem; background: #dfe9fb; }
+.pane .sill { height: 1.1rem; margin: 0 -.6rem; background: #dfe9fb; }
+.pane .name { font-size: 1.8rem; margin-top: 1rem; }
+.pane .level { font-size: 1.5rem; color: var(--soft); min-height: 2rem; }
+.pane.offline { opacity: .4; }
+.home aside { flex: 0 0 24rem; display: flex; flex-direction: column; gap: 1rem; }
+.home aside .scene { flex: 1; max-height: 8rem; text-align: left; font-size: 2.1rem; padding: 0 1.6rem; background: rgb(255 255 255 / .12); }
+.home aside .scene:active { background: var(--light); color: #23102e; }
+.climate { display: grid; grid-template-columns: 4.6rem 1fr 4.6rem; align-items: center; text-align: center; margin-bottom: auto; font-size: 1.6rem; }
+.climate b { font-size: 5.4rem; font-weight: 300; line-height: 1; }
+.climate span { grid-column: 1 / -1; color: var(--soft); margin-top: .5rem; }
+
+/* ---------- smaller iCUE slots ---------- */
+@media (max-aspect-ratio: 26/10) {
+  .clock .right, .game dl, .claude > :nth-child(3), .sing .nudge { display: none; }
+  .clock .time { font-size: 17rem; }
+  .game .who .big, .claude .big { font-size: 6.4rem; }
+  .game { grid-template-columns: 26rem 1fr; }
+  .claude { grid-template-columns: 26rem 1fr; }
+  .picker { grid-template-columns: 1fr; }
+  .picker .keys { display: none; }
+}
+@media (max-aspect-ratio: 13/10) {
+  .app { padding: 2rem; }
+  #rail { flex-basis: 5.5rem; }
+  .clock .time { font-size: 11rem; }
+  .game, .claude { grid-template-columns: 1fr; }
+  .game .plot, .claude > :nth-child(2) { display: none; }
+  .home aside, .pane:nth-child(n+5) { display: none; }
+  .empty h1 { font-size: 4rem; }
+}
+@media (prefers-reduced-motion: reduce) { .pane .blind { transition: none; } }

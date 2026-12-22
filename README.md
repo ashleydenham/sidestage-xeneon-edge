@@ -1,0 +1,108 @@
+# Sidestage
+
+Five full-screen touch apps for the Corsair Xeneon Edge: karaoke, games, Claude, Home Assistant and a clock.
+
+![Sing: a lyric line filling with yellow as it is sung, with a map of the song below](docs/sing.png)
+
+Sidestage runs on your own PC. It has no account and nothing to install besides Node.js.
+
+## The apps
+
+**Sing** shows the words to whatever is playing, as large as they will fit, and fills them in as you sing. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. Duet splits the song between two singers. You can also search for a song and sing it without a player.
+
+![Game: graphics card load above a centre line and processor load below](docs/game.png)
+
+**Game** opens when a game starts. It shows how long you have been playing and how hard the PC is working.
+
+![Claude: time today, a timeline of sessions and a 30-day breakdown](docs/claude.png)
+
+**Claude** shows your Claude Code sessions today, which one is waiting for you, and what you have used Claude for over the last 30 days.
+
+![Home: a row of windows that light up, with blinds that show the brightness](docs/home.png)
+
+**Home** turns each light into a window. Tap it to switch the light. Drag up or down on a dimmable light to move the blind and set the brightness. Your Home Assistant scenes sit beside it.
+
+![Clock: the time, with the weather, song, game and Claude session beside it](docs/clock.png)
+
+**Clock** shows the time and what is going on in the other apps. Its colour follows the time of day.
+
+With **Auto on**, Sidestage switches to Sing when a song with timed lyrics starts, and to Game when a game starts.
+
+## Install
+
+You need Windows 10 or 11 and [Node.js](https://nodejs.org) 20 or newer.
+
+1. Download this repository (Code, then Download ZIP) and unzip it.
+2. Double-click `Start Sidestage.cmd`.
+
+Sidestage finds the Edge and opens on it full screen. To close it, tap it and press Alt+F4. To start it with Windows, press Win+R, enter `shell:startup`, and put a shortcut to `Start Sidestage.cmd` in the folder that opens.
+
+To look around with made-up data, open `http://127.0.0.1:4747/?demo` while Sidestage is running.
+
+### Use it inside iCUE
+
+Run `Start Sidestage.cmd -ServerOnly`, then add an iFrame widget to the Edge in iCUE with one of these addresses:
+
+| Address | Shows |
+| --- | --- |
+| `http://127.0.0.1:4747/` | All five apps |
+| `http://127.0.0.1:4747/sing` | Only Sing (or `clock`, `game`, `claude`, `home`) |
+
+The layouts adapt to smaller slots. This route has been checked at those sizes in a browser, but not yet inside iCUE.
+
+## Set it up
+
+Copy `config.example.json` to `config.json`, keep the parts you want, and restart Sidestage. Everything is optional.
+
+### Music
+
+Apps that show up in the Windows media controls, such as Spotify, work straight away.
+
+For an **Apple TV**, use the bridge in `bridges`. It needs Python 3.10 or newer.
+
+```powershell
+pip install pyatv
+python bridges/appletv.py --scan
+python bridges/appletv.py --pair 192.168.1.20
+python bridges/appletv.py 192.168.1.20
+```
+
+Replace the address with the one `--scan` shows. The bridge is new and has had little testing. Anything that answers the same three requests (`/now`, `/art` and `/cmd`) at `appleTv.url` works too.
+
+Lyrics come from [LRCLIB](https://lrclib.net), a free community library. Most songs there have a time for each line but not for each word, so Sidestage estimates the pace inside a line from its syllables. If a whole song runs early or late, tap Later or Sooner.
+
+### Remote for a Mac or phone
+
+Set `remote.enabled` to `true`. The Sing screen then shows an address and a six-digit code. Open the address on any device on your network to search, queue songs, pause, and switch apps. Windows may ask whether to allow Node.js through the firewall: allow it on private networks only.
+
+### Home Assistant
+
+In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. To choose your own, list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`.
+
+### Claude
+
+Session times come from the history Claude Code keeps on your PC, from both the desktop app and the terminal. Topics are sorted by keywords, so they are a rough guide. Set `claude.showTitles` to `false` to show folder names in place of session titles.
+
+To add your plan limits, set `bridges/claude-statusline.mjs` as the status line in `~/.claude/settings.json`. The limits only update while you use Claude Code in a terminal, on a Pro or Max plan.
+
+```json
+{ "statusLine": { "type": "command", "command": "node C:/path/to/sidestage/bridges/claude-statusline.mjs" } }
+```
+
+### Games and weather
+
+Steam games are recognised by themselves. For others, add the program to `games`, for example `{ "MyGame.exe": "My Game" }`. For weather, add your `latitude` and `longitude`.
+
+Graphics card readings need an NVIDIA card. Frame rate and processor temperature are not shown, because Windows only gives them to programs with extra drivers or administrator rights.
+
+## Privacy
+
+- The apps answer only to this PC. The remote is off until you turn it on, and it cannot reach Home or Claude.
+- Song titles and artists go to LRCLIB to find lyrics. Your coordinates go to [Open-Meteo](https://open-meteo.com) if you turn on weather. Nothing else leaves your network.
+- Your Home Assistant token stays in `config.json`, which Git ignores. It is never sent to the screen.
+
+## Make changes
+
+There is no build step. The screens are in `public`, the server is in `server`, and `npm test` runs the tests. `http://127.0.0.1:4747/?demo&app=sing` is the quickest way to work on a screen without a song playing.
+
+[MIT licence](LICENSE). Sidestage is a community project and is not made or endorsed by Corsair, Anthropic, Apple or Home Assistant.

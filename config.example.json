@@ -1,0 +1,13 @@
+{
+  "port": 4747,
+  "remote": { "enabled": false, "port": 4748 },
+  "appleTv": { "url": "http://127.0.0.1:8790" },
+  "homeAssistant": {
+    "url": "http://homeassistant.local:8123",
+    "token": "",
+    "entities": []
+  },
+  "claude": { "enabled": true, "showTitles": true },
+  "weather": { "latitude": null, "longitude": null },
+  "games": { "MyGame.exe": "My Game" }
+}
