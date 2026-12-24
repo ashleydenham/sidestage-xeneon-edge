@@ -1,4 +1,4 @@
-/* Each app is one flat field of colour, like a stage light. The rail shows all five,
+/* Each app is one flat field of colour, like a stage light. The rail shows them all,
    and the open app's colour runs straight into the stage. 1rem = 16px on the 720px-high Edge. */
 :root {
   --clock: #1d3b8b;
@@ -7,6 +7,8 @@
   --claude: #4a1a10;
   --home: #0f2c57;
   --tv: #2f3a0e;
+  --timer: #5b0f33;
+  --settings: #343a46;
   --text: #fbf5ff;
   --soft: #cdb2e0;
   --light: #ffd23f;
@@ -19,6 +21,8 @@ body[data-app="game"] { --field: var(--game); --soft: #9cc9cc; }
 body[data-app="claude"] { --field: var(--claude); --soft: #e8b5a4; --light: #ffb27d; }
 body[data-app="home"] { --field: var(--home); --soft: #a9c1e6; --light: #ffcb5c; }
 body[data-app="tv"] { --field: var(--tv); --soft: #cfd8a3; --light: #dcf07a; }
+body[data-app="timer"] { --field: var(--timer); --soft: #f0b3cb; --light: #ff9ec0; }
+body[data-app="settings"] { --field: var(--settings); --soft: #c3cbd9; --light: #ffd23f; }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -38,11 +42,17 @@ button { cursor: pointer; }
 :focus-visible { outline: .25rem solid var(--light); outline-offset: -.25rem; }
 
 /* ---------- rail ---------- */
-#rail { flex: 0 0 8rem; display: flex; flex-direction: column; }
-#rail button { flex: 1; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: 1.45rem; color: rgb(255 255 255 / .82); }
+#rail { flex: 0 0 8rem; position: relative; min-width: 0; }
+/* Tabs stretch to fill the bar when they all fit. When they don't, the last one is cut in half to show there are more. */
+.tabs { height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: none; touch-action: pan-y; overscroll-behavior: contain; }
+#rail .slide { position: absolute; left: 0; right: 0; height: 2.8rem; display: grid; place-content: center; background: rgb(0 0 0 / .62); color: #fff; }
+#rail .slide svg { width: 2.2rem; height: 2.2rem; }
+#rail .up { top: 0; } #rail .down { bottom: 0; } #rail .down svg { transform: rotate(180deg); }
+.tabs button { flex: 1 0 6.9rem; min-width: 0; padding: 0; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: 1.45rem; color: rgb(255 255 255 / .82); }
 #rail button[aria-current="page"] { color: #fff; background: var(--field) !important; }
 #rail svg { width: 2.6rem; height: 2.6rem; }
-#rail .auto { flex: .72; background: #000; font-size: 1.15rem; }
+.tabs button span { max-width: 7.6rem; }
+#rail .auto { flex: .72 0 5rem; background: #000; font-size: 1.15rem; }
 .solo-app #rail { display: none; }
 #stage { flex: 1; min-width: 0; position: relative; }
 .app { --pad: 3.5rem; position: absolute; inset: 0; padding: 2.4rem var(--pad); }
@@ -199,6 +209,58 @@ button { cursor: pointer; }
 .tv .apps button { max-height: 9.6rem; }
 .tv .apps .open { box-shadow: inset 0 0 0 .25rem var(--light); }
 
+/* ---------- timer: the colour crosses the stage as the time goes ---------- */
+.timer { display: flex; align-items: center; gap: 5rem; overflow: hidden; }
+.timer .fill { position: absolute; inset: 0 auto 0 0; background: #8f1d50; }
+.timer .left { flex: 1; min-width: 0; position: relative; }
+.timer .time { font-size: 27rem; line-height: .8; font-weight: 300; letter-spacing: -.03em; margin-top: 1rem; white-space: nowrap; }
+.timer.long .time { font-size: 20rem; }
+.timer .note { font-size: 3rem; margin-top: 3rem; }
+.timer .controls { flex: 0 0 56rem; height: 100%; position: relative; display: flex; flex-direction: column; gap: 1rem; }
+.timer button { background: rgb(255 255 255 / .13); font-size: 1.9rem; }
+.timer button:disabled { opacity: .4; cursor: default; }
+.timer .presets { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.timer .presets b { font-size: 3.6rem; font-weight: 400; }
+.timer .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; height: 6rem; }
+.timer .go { height: 9rem; font-size: 3.4rem; background: var(--light); color: #3a0820; }
+.timer.over .fill { background: var(--light); }
+.timer.over .left { color: #3a0820; }
+.timer.over .presets, .timer.over .row { display: none; }
+.timer.over .go { flex: 1; font-size: 8rem; background: #3a0820; color: var(--text); }
+
+/* ---------- settings ---------- */
+.settings { display: grid; grid-template-columns: 24rem 1fr; gap: 3.5rem; }
+.settings .menu { display: flex; flex-direction: column; gap: .5rem; }
+.settings .menu button { flex: 1; text-align: left; padding: 0 1.6rem; font-size: 2rem; }
+.settings .menu [aria-current] { background: var(--light); color: #23102e; }
+.settings .page { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 1.4rem; }
+.settings .intro { font-size: 2rem; line-height: 1.4; color: var(--soft); max-width: 78ch; }
+.settings button:disabled { opacity: .35; cursor: default; }
+.settings .line { display: flex; align-items: center; gap: 1rem; min-height: 6rem; padding: .7rem 0; width: 100%; text-align: left; flex: none; }
+.settings .line .what { flex: 1; min-width: 0; }
+.settings .line b { display: block; font-weight: 400; font-size: 2.2rem; line-height: 1.2; overflow-wrap: anywhere; }
+.settings .line span { display: block; font-size: 1.6rem; line-height: 1.35; color: var(--soft); max-width: 78ch; }
+.settings .line .round { flex: none; } .settings .round[aria-label^="Move down"] svg { transform: rotate(180deg); }
+.settings .switch { flex: none; width: 10rem; height: 4.6rem; border-radius: 2.3rem; font-size: 1.8rem; background: rgb(255 255 255 / .13); }
+.settings .switch[aria-checked="true"] { background: var(--light); color: #23102e; }
+.settings .choice { display: flex; gap: .8rem; flex: none; }
+.settings .two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: 4rem; }
+.settings .list { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.settings h2 { font-size: 1.8rem; font-weight: 400; color: var(--soft); padding-bottom: .6rem; border-bottom: .15rem solid rgb(255 255 255 / .25); }
+.settings h3 { font-size: 1.7rem; font-weight: 600; color: var(--light); margin-top: 1.4rem; }
+.settings .scroll { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding-right: 1rem; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
+.settings .scroll .soft, .settings .page > .soft, .settings .side > .soft { font-size: 1.6rem; line-height: 1.4; }
+.settings .cards { flex: 1; min-height: 0; max-height: 24rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; }
+.settings .card { min-width: 0; padding: 1.4rem 1rem; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-shadow: inset 0 0 0 .15rem rgb(255 255 255 / .25); }
+.settings .card > svg { width: 3.4rem; height: 3.4rem; }
+.settings .card b { font-size: 2rem; font-weight: 400; max-width: 100%; }
+.settings .card.off > svg, .settings .card.off b { opacity: .4; }
+.settings .move { display: flex; gap: .8rem; }
+.settings .move.earlier svg { rotate: -90deg; }
+.settings .code { font-size: 1.8rem; color: var(--soft); }
+.settings .code b { display: block; font-size: 4.4rem; font-weight: 400; color: var(--text); }
+.settings .keys [aria-pressed="true"] { background: var(--light); color: #23102e; }
+
 /* ---------- smaller iCUE slots ---------- */
 @media (max-aspect-ratio: 26/10) {
   .clock .right, .game dl, .claude > .uses, .sing .nudge { display: none; }
@@ -209,6 +271,13 @@ button { cursor: pointer; }
   .game { grid-template-columns: 26rem 1fr; }
   .claude { grid-template-columns: 1fr 1fr; }
   .tv { grid-template-columns: 1fr 1fr; }
+  .timer .time { font-size: 15rem; }
+  .timer.long .time { font-size: 11rem; }
+  .timer .controls { flex-basis: 36rem; }
+  .settings { grid-template-columns: 18rem 1fr; gap: 2rem; }
+  .settings .two { gap: 2rem; grid-template-columns: 1.8fr 1fr; }
+  .settings .line { gap: .6rem; }
+  .settings .line .pill { padding: 0 1rem; }
   .tv .apps { display: none; }
   .picker { grid-template-columns: 1fr; }
   .picker .keys { display: none; }
@@ -219,6 +288,17 @@ button { cursor: pointer; }
   .clock .time { font-size: 11rem; }
   .clock .day div:not(:nth-child(4)) { font-size: 0; }
   .game, .claude { grid-template-columns: 1fr; }
+  .timer { flex-direction: column; align-items: stretch; gap: 2rem; }
+  .timer .left { flex: none; }
+  .timer .time { font-size: 11rem; }
+  .timer.long .time { font-size: 8rem; }
+  .timer .controls { flex: 1; min-height: 0; }
+  .settings { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .settings .menu { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .settings .menu button { flex: none; height: 4rem; }
+  .settings .page { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }
+  .settings .two { grid-template-columns: 1fr; flex: none; }
+  .settings .cards { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); max-height: none; flex: none; }
   .tv { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 1.4rem; }
   .pad { grid-template-rows: 6rem 1fr 6rem; grid-template-columns: 9rem 1fr 9rem; }
   .tv .on { display: none; }

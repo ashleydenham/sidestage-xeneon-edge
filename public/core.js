@@ -2,6 +2,12 @@
 export const params = new URLSearchParams(location.search);
 export const DEMO = params.has('demo') || location.hostname.endsWith('github.io');
 
+/** Choices kept in this browser. */
+export const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } },
+};
+
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -11,7 +17,7 @@ export function h(tag, props = {}, ...children) {
     else if (k === 'style') for (const [p, x] of Object.entries(v)) el.style.setProperty(p, x);
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return el;
 }
 
@@ -22,6 +28,8 @@ const PATHS = {
   claude: 'M4 4h16v12H10l-5 4v-4H4z',
   home: 'M12 3 2.500 11H5v9h5v-6h4v6h5v-9h2.500z',
   tv: 'M2.5 4h19v13h-19zm2 2v9h15V6zM8 19h8v2H8z',
+  timer: 'M9 1.500h6v2H9zM12 5a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zm-1 3.500h2v6h-2z',
+  settings: 'M3 5h9V3h3v2h6v2.500h-6v2h-3v-2H3zM3 10.800h3v-2h3v2h12v2.500H9v2H6v-2H3zM3 16.500h11v-2h3v2h4V19h-4v2h-3v-2H3z',
   chevron: 'M5 15.500 12 8.500l7 7-1.700 1.700L12 11.900l-5.300 5.300z',
   play: 'M7 4l13 8-13 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   next: 'M5 4l10 8-10 8zM16 4h3v16h-3z', prev: 'M19 4 9 12l10 8zM5 4h3v16H5z',

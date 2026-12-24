@@ -58,6 +58,21 @@ const items = [
   { id: 'climate.lounge', kind: 'climate', name: 'Lounge', now: 21.5, target: 21, mode: 'heat' },
 ];
 let tick = 0;
+const screen = { tabs: ['clock', 'sing', 'game', 'claude', 'home', 'tv', 'timer'], hidden: [], clock24: null };
+const settings = { home: { name: 'Home', ready: true, error: null, chosen: items.map((i) => ({ id: i.id, name: '' })),
+  all: [...items.map(({ id, kind, name }) => ({ id, kind, name })), { id: 'light.garden', kind: 'light', name: 'Garden' }, { id: 'cover.garage', kind: 'cover', name: 'Garage door' },
+    { id: 'media_player.kitchen', kind: 'media_player', name: 'Kitchen speaker' }] },
+tv: { all: [...tv.apps, 'Plex', 'Photos', 'Podcasts'], chosen: tv.apps }, weather: { name: 'Exampleville', latitude: 0, longitude: 0 },
+claude: { enabled: true, showTitles: true }, remote: null };
+function change({ name, value }) {
+  if (name in screen) screen[name] = value;
+  if (name === 'homeName') settings.home.name = value;
+  if (name === 'entities') settings.home.chosen = value;
+  if (name === 'tvApps') { settings.tv.chosen = value; tv.apps = value; }
+  if (name === 'weather') settings.weather = value || { name: '', latitude: null, longitude: null };
+  if (name === 'claudeTitles') settings.claude.showTitles = value;
+  if (name === 'remote') settings.remote = value ? { address: '192.0.2.10:4748', code: '123456' } : null;
+}
 const wave = (base, size, speed) => base + size * Math.sin(tick / speed) + size * 0.5 * Math.sin(tick / (speed * 0.31)) + Math.random() * 4;
 let listener;
 
@@ -65,19 +80,20 @@ function state() {
   tick += 1;
   const gpu = Math.min(99, wave(78, 11, 17));
   return {
-    now: { source: 'solo', title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68, position: position(), playing, canSeek: true, art: null },
+    screen: { ...screen }, now: { source: 'solo', title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68, position: position(), playing, canSeek: true, art: null },
     lyrics: { key: 'demo', loading: false, error: null }, queue, show: { app: null, n: 0 },
     pc: { cpu: Math.min(99, wave(38, 12, 11)), memUsed: 19.4 * 1024 ** 3, memTotal: 32 * 1024 ** 3,
       gpu: { name: 'Graphics card', load: gpu, temp: Math.round(58 + gpu / 12), memUsed: 9120, memTotal: 12282, watts: 120 + gpu * 1.4 } },
-    game: { name: 'Lanterns of the Deep', startedAt: now - 1.7 * hour }, claude, home: { ready: true, error: null, items }, tv: { ...tv },
+    game: { name: 'Lanterns of the Deep', startedAt: now - 1.7 * hour }, claude, home: { name: settings.home.name, ready: true, error: null, items }, tv: { ...tv },
     weather: { temp: 24.3, code: 2, high: 29, low: 17 }, remote: null,
   };
 }
 
-export const get = async (path) => (path.startsWith('/api/lyrics') ? LYRICS : [
+export const get = async (path) => (path === '/api/settings' ? structuredClone(settings) : path.startsWith('/api/places') ? [{ name: 'Exampleville', area: 'Demo', latitude: 0, longitude: 0 }] : path.startsWith('/api/lyrics') ? LYRICS : [
   { title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68 }, { title: 'Second Kettle', artist: 'The Spare Rooms', duration: 201 }]);
 
 export async function post(path, b) {
+  if (path === '/api/settings') change(b);
   if (path === '/api/transport' && b.cmd === 'toggle') {
     if (playing) { heldAt = clockNow(); playing = false; } else { playing = true; offset += heldAt - clockNow(); }
   }

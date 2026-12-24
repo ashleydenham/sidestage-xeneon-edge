@@ -23,16 +23,17 @@ export function createClock(open) {
     h('div', { style: { 'flex-grow': String((SKY[n + 1]?.[0] ?? 24) - hour), background: colour } }, hour ? hourName(hour) : '')), mark);
   const el = h('section', { class: 'app clock' }, h('div', { class: 'left' }, time, date), right, day);
   let last = '';
-  function tick() {
+  function tick(clock24) {
     const d = new Date();
-    const bits = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(d);
+    const cycle = typeof clock24 === 'boolean' ? { hourCycle: clock24 ? 'h23' : 'h12' } : {};
+    const bits = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', ...cycle }).formatToParts(d);
     time.textContent = bits.filter((b) => ['hour', 'minute'].includes(b.type)).map((b) => b.value).join(':');
     date.textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     document.documentElement.style.setProperty('--clock', SKY.findLast(([hour]) => hour <= d.getHours())[1]);
     mark.style.left = `${((d.getHours() * 60 + d.getMinutes()) / 1440) * 100}%`;
   }
   function update(s) {
-    tick();
+    tick(s.screen?.clock24);
     const rows = [];
     if (s.weather) {
       rows.push([null, `${Math.round(s.weather.temp)}° ${WEATHER.find(([c]) => s.weather.code <= c)?.[1] || ''}`,

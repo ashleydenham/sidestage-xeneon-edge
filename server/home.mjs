@@ -25,8 +25,11 @@ export function moodService(light, id) {
   return ['light', 'turn_on', data];
 }
 
+const KINDS = [...TOGGLES, ...BUTTONS, 'climate', 'cover', 'media_player'];
+const nameOf = (s) => s.attributes?.friendly_name || s.entity_id.split('.')[1].replaceAll('_', ' ');
+
 export function shapeStates(states, wanted = []) {
-  const usable = states.filter((s) => [...TOGGLES, ...BUTTONS, 'climate', 'cover', 'media_player'].includes(domainOf(s.entity_id)));
+  const usable = states.filter((s) => KINDS.includes(domainOf(s.entity_id)));
   let list;
   if (wanted.length) {
     list = wanted.map((w) => usable.find((s) => s.entity_id === (w.id || w))).filter(Boolean);
@@ -41,7 +44,7 @@ export function shapeStates(states, wanted = []) {
     const a = s.attributes || {};
     const kind = domainOf(s.entity_id);
     const item = { id: s.entity_id, kind, on: s.state === 'on', offline: s.state === 'unavailable',
-      name: wanted.find((w) => w.id === s.entity_id)?.name || a.friendly_name || s.entity_id.split('.')[1].replaceAll('_', ' ') };
+      name: wanted.find((w) => w.id === s.entity_id)?.name || nameOf(s) };
     if (kind === 'light') {
       item.modes = a.supported_color_modes || [];
       item.dimmable = item.modes.some((m) => m !== 'onoff');
@@ -130,6 +133,22 @@ export class Home {
     } catch (e) {
       this.error = e.message.startsWith('Home Assistant') ? e.message : `Can't reach Home Assistant at ${this.url}`;
     }
+  }
+
+  /** For Settings: what is on show now, and everything that could be. */
+  choices() {
+    const all = this.raw.filter((s) => KINDS.includes(domainOf(s.entity_id)))
+      .map((s) => ({ id: s.entity_id, kind: domainOf(s.entity_id), name: nameOf(s), offline: s.state === 'unavailable' }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const chosen = this.wanted.length ? this.wanted.map((w) => ({ id: w.id || w, name: w.name || '' }))
+      : this.items.map((i) => ({ id: i.id, name: '' }));
+    return { name: this.name, ready: this.ready, error: this.error, all, chosen };
+  }
+
+  choose({ name, entities }) {
+    if (name) this.name = name;
+    if (entities) this.wanted = entities;
+    this.items = shapeStates(this.raw, this.wanted);
   }
 
   get moods() {

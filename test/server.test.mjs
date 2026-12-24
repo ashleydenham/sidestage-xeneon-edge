@@ -8,6 +8,8 @@ import { moodService, serviceFor, shapeStates } from '../server/home.mjs';
 import { askedFor, cleanTitle, parseLrc, pickBest } from '../server/lyrics.mjs';
 import { parseGpu } from '../server/pc.mjs';
 import { korean, language, phonetics, romaji } from '../server/phonetics.mjs';
+import { TABS, checkSetting, tabOrder } from '../server/settings.mjs';
+import { loadConfig, saveConfig } from '../server/config.mjs';
 import { Tv, findTv, pickApps, tvService } from '../server/tv.mjs';
 import { lineEnd, lineProgress, syllables, wordFill } from '../public/timing.js';
 
@@ -195,4 +197,31 @@ test('garage doors only do what the screen said, and speakers mute rather than s
   assert.deepEqual(serviceFor(bar, 'level', 40)[2], { entity_id: 'media_player.bar', volume_level: 0.4 });
   assert.deepEqual(serviceFor(bar, 'tap')[2], { entity_id: 'media_player.bar', is_volume_muted: true });
   assert.deepEqual(shapeStates([{ entity_id: 'cover.shed', state: 'closed' }]), []);
+});
+
+test('settings only accept what the screen is allowed to change', () => {
+  assert.deepEqual(tabOrder(['tv', 'nope', 'tv']).slice(0, 2), ['tv', 'clock']);
+  assert.equal(tabOrder([]).length, TABS.length);
+  assert.equal(checkSetting('hidden', TABS), null, 'one tab always stays');
+  assert.deepEqual(checkSetting('homeName', ' Shed '), { homeAssistant: { name: 'Shed' } });
+  assert.deepEqual(checkSetting('entities', [{ id: 'light.kitchen', name: 'Kitchen', token: 'x' }, { id: 'cover.shed' }]),
+    { homeAssistant: { entities: [{ id: 'light.kitchen', name: 'Kitchen' }, { id: 'cover.shed' }] } });
+  for (const [name, value] of [['token', 'x'], ['homeAssistant', { url: 'x' }], ['constructor', 1], ['entities', []], ['entities', [{ id: '../x' }]],
+    ['entities', [{ id: 'light.a' }, { id: 'light.a' }]], ['weather', { latitude: 'x', longitude: 1 }], ['remote', 'yes'], ['tvApps', []], ['homeName', '']]) {
+    assert.equal(checkSetting(name, value), null, name);
+  }
+});
+
+test('saving a setting keeps the rest of config.json, and never replaces a broken file', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sidestage-')), 'config.json');
+  fs.writeFileSync(file, '\uFEFF{"mine":1,"homeAssistant":{"token":"keep","name":"Home"}}');
+  saveConfig(checkSetting('homeName', 'Shed'), file);
+  saveConfig(checkSetting('remote', true), file);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.mine, 1);
+  assert.deepEqual(saved.homeAssistant, { token: 'keep', name: 'Shed' });
+  assert.equal(loadConfig(file).remote.enabled, true);
+  fs.writeFileSync(file, '{oops');
+  assert.throws(() => saveConfig(checkSetting('remote', false), file));
+  assert.equal(fs.readFileSync(file, 'utf8'), '{oops');
 });

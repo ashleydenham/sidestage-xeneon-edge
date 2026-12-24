@@ -1,10 +1,6 @@
-import { canvasFor, get, h, icon, mmss, notice, post } from './core.js';
+import { canvasFor, get, h, icon, mmss, notice, post, store } from './core.js';
+import { keyboard } from './keyboard.js';
 import { lineAt, prepare, stampedFill, wordFill } from './timing.js';
-
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } },
-};
 
 const LANGUAGES = { ja: 'Japanese', ko: 'Korean', zh: 'Chinese', other: 'Original' };
 
@@ -350,11 +346,6 @@ export function createSing() {
       return undefined;
     };
     input.addEventListener('input', search);
-    const type = (k) => () => {
-      input.value = k === 'back' ? input.value.slice(0, -1) : k === 'clear' ? '' : input.value + k;
-      search();
-    };
-    const key = (k, label = k, cls = '') => h('button', { class: cls, onclick: type(k), 'aria-label': k === ' ' ? 'Space' : k === 'back' ? 'Delete' : k }, label);
     const close = () => {
       picker.remove();
       picker = null;
@@ -362,10 +353,7 @@ export function createSing() {
       (opener?.isConnected ? opener : [...el.querySelectorAll('.pill')].at(-1))?.focus({ preventScroll: true });
     };
     picker = h('div', { class: 'picker', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Songs', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
-      h('div', {}, input, h('div', { class: 'keys' },
-        ...['1234567890', 'qwertyuiop', "asdfghjkl'"].map((r) => h('div', {}, [...r].map((k) => key(k)))),
-        h('div', {}, [...'zxcvbnm'].map((k) => key(k)), key('back', 'Delete', 'wide')),
-        h('div', {}, key('clear', 'Clear', 'wide'), key(' ', 'Space', 'wide')))),
+      h('div', {}, input, keyboard(input, search)),
       h('div', { class: 'side' }, h('div', { class: 'bar' }, title, h('button', { class: 'pill', onclick: close }, 'Close')), list));
     showQueue();
     for (const c of el.children) c.inert = true;
@@ -373,5 +361,16 @@ export function createSing() {
     input.focus({ preventScroll: true });
   }
 
-  return { el, update, frame, resize() { line = -1; }, hasLyrics: () => Boolean(song.lines), openPicker };
+  // What the Settings screen may change. Each is saved and shown at once.
+  const redraw = () => { shown = null; if (state) render(); };
+  const options = {
+    get phonetic() { return phonetic; },
+    set phonetic(v) { phonetic = v; store.set('phonetic', v); redraw(); },
+    get duet() { return duet; },
+    set duet(v) { duet = v; store.set('duet', v); redraw(); },
+    get nudge() { return nudge(); },
+    set nudge(v) { store.set(nudgeKey(), Math.round(v * 10) / 10); redraw(); },
+  };
+
+  return { el, update, frame, options, resize() { line = -1; }, hasLyrics: () => Boolean(song.lines), openPicker };
 }

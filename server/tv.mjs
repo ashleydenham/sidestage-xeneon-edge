@@ -79,6 +79,12 @@ export class Tv {
     return true;
   }
 
+  /** For Settings: the app buttons on show, and every app on the TV. */
+  choices() {
+    const all = this.found?.player.attributes?.source_list || [];
+    return { all: [...all].sort((a, b) => a.localeCompare(b)), chosen: this.apps.length ? this.apps : pickApps(all) };
+  }
+
   /** bridge is the last answer from the Apple TV bridge, or null. */
   state(bridge) {
     const f = this.found;

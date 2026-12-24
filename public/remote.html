@@ -73,7 +73,7 @@ document.querySelector('form').onsubmit = async (e) => {
   if (r.ok) refresh();
 };
 for (const b of document.querySelectorAll('[data-cmd]')) b.onclick = () => act('/api/transport', { cmd: b.dataset.cmd });
-for (const [id, name] of [['clock', 'Clock'], ['sing', 'Sing'], ['game', 'Game'], ['claude', 'Claude'], ['home', 'Home']]) $('apps').append(button(name, () => act('/api/show', { app: id })));
+for (const [id, name] of [['clock', 'Clock'], ['sing', 'Sing'], ['game', 'Game'], ['claude', 'Claude'], ['home', 'Home'], ['tv', 'TV'], ['timer', 'Timer']]) $('apps').append(button(name, () => act('/api/show', { app: id })));
 let timer; let asked = 0;
 $('q').oninput = () => {
   clearTimeout(timer); asked += 1; const mine = asked; const q = $('q').value.trim();

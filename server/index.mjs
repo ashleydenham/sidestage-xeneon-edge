@@ -4,14 +4,15 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { ClaudeHistory } from './claude.mjs';
-import { ROOT, loadConfig } from './config.mjs';
+import { ROOT, loadConfig, saveConfig } from './config.mjs';
 import { Home } from './home.mjs';
 import { findLyrics, searchSongs } from './lyrics.mjs';
 import { Pc } from './pc.mjs';
 import { artJpeg } from './art.mjs';
+import { TABS, checkSetting, tabOrder } from './settings.mjs';
 import { Tv } from './tv.mjs';
 
-const APPS = ['clock', 'sing', 'game', 'claude', 'home', 'tv'];
+const APPS = [...TABS, 'settings'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const PUBLIC = path.join(ROOT, 'public');
@@ -128,7 +129,8 @@ function songState() {
 }
 
 function fullState() {
-  return { ...songState(), show, pc: pc.stats(), game: pc.game, claude: claude?.summary ?? null, weather,
+  const { hidden, clock24 } = config.screen;
+  return { ...songState(), show, screen: { tabs: tabOrder(config.screen.tabs), hidden, clock24 }, pc: pc.stats(), game: pc.game, claude: claude?.summary ?? null, weather,
     home: home.state(), tv: tvRemote.state(tv.now), remote: config.remote.enabled ? { address: remoteAddress(), code } : null };
 }
 
@@ -140,13 +142,40 @@ function push() {
 
 async function pollWeather() {
   const { latitude, longitude } = config.weather;
-  if (latitude === null || longitude === null) return;
+  if (latitude === null || longitude === null) { weather = null; return; }
   const q = new URLSearchParams({ latitude, longitude, current: 'temperature_2m,weather_code',
     daily: 'temperature_2m_max,temperature_2m_min', timezone: 'auto', forecast_days: 1 });
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(8000) });
   const d = await r.json();
   weather = { temp: d.current.temperature_2m, code: d.current.weather_code,
     high: d.daily.temperature_2m_max[0], low: d.daily.temperature_2m_min[0] };
+}
+
+// ---------- settings ----------
+async function findPlaces(q) {
+  if (q.trim().length < 2) return [];
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: q.trim(), count: 8 })}`,
+    { signal: AbortSignal.timeout(8000) });
+  const { results = [] } = await r.json();
+  return results.map((p) => ({ name: p.name, area: [p.admin1, p.country].filter(Boolean).join(', '), latitude: p.latitude, longitude: p.longitude }));
+}
+
+/** Everything the Settings screen shows. The Home Assistant token is deliberately not part of it. */
+const settings = () => ({ home: home.choices(), tv: tvRemote.choices(), weather: config.weather,
+  claude: { enabled: config.claude.enabled, showTitles: config.claude.showTitles },
+  remote: config.remote.enabled ? { address: remoteAddress(), code } : null });
+
+async function changeSetting(name, value) {
+  const changes = checkSetting(name, value);
+  if (!changes) return false;
+  saveConfig(changes);
+  for (const [k, v] of Object.entries(changes)) Object.assign(config[k], v);
+  if (changes.homeAssistant) home.choose(changes.homeAssistant);
+  if (changes.appleTv) tvRemote.apps = changes.appleTv.apps;
+  if (changes.weather) await pollWeather().catch((e) => console.error(`Weather: ${e.message}`));
+  if (changes.claude) claude?.refresh().then(push, () => {}); // a first look through can take a minute
+  if (changes.remote) await (changes.remote.enabled ? startRemote() : stopRemote());
+  return true;
 }
 
 function every(ms, name, job) {
@@ -228,6 +257,7 @@ async function screenRequest(req, res) {
     if (req.headers['x-sidestage'] !== '1') return send(res, 403, { error: 'Missing header' });
     const b = await readBody(req);
     if (p === '/api/home') return answerPost(res, home.act(text(b.id), text(b.action, 20), b.value));
+    if (p === '/api/settings') return answerPost(res, changeSetting(text(b.name, 20), b.value));
     if (p === '/api/tv') return answerPost(res, tvRemote.press(text(b.cmd, 20), b.value));
     return answerPost(res, sharedPost(p, b));
   }
@@ -237,6 +267,8 @@ async function screenRequest(req, res) {
     screens.add(res);
     return req.on('close', () => screens.delete(res));
   }
+  if (p === '/api/settings') return send(res, 200, settings());
+  if (p === '/api/places') return send(res, 200, await findPlaces(text(url.searchParams.get('q'), 80)));
   if (p === '/api/lyrics') return send(res, 200, { ...(lyrics.data || {}), key: lyrics.key });
   if (p === '/api/search') return send(res, 200, await searchSongs(text(url.searchParams.get('q'))));
   if (p.startsWith('/art/pc/') && pc.art) return send(res, 200, pc.art, pc.art[0] === 0x89 ? 'image/png' : 'image/jpeg');
@@ -287,6 +319,19 @@ const serve = (handler) => http.createServer((req, res) => {
   handler(req, res).catch((e) => (res.headersSent ? res.end() : send(res, 502, { error: e.message })));
 });
 
+let remote = null;
+function startRemote() {
+  if (remote) return;
+  remote = serve(remoteRequest);
+  remote.on('error', (e) => { remote = null; console.error(`The remote could not start: ${e.message}`); });
+  remote.listen(config.remote.port, '0.0.0.0', () => console.log(`Remote: http://${remoteAddress()}  code ${code}`));
+}
+function stopRemote() {
+  remote?.close();
+  remote?.closeAllConnections();
+  remote = null;
+}
+
 const screen = serve(screenRequest);
 screen.on('error', (e) => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Sidestage may already be running.` : e.message);
@@ -300,9 +345,6 @@ screen.listen(config.port, '127.0.0.1', () => {
   every(15 * 60e3, 'Weather', pollWeather);
   if (claude) every(10000, 'Claude history', () => claude.refresh());
   setInterval(push, 1000);
-  if (!config.remote.enabled) return;
-  const remote = serve(remoteRequest);
-  remote.on('error', (e) => console.error(`The remote could not start: ${e.message}`));
-  remote.listen(config.remote.port, '0.0.0.0', () => console.log(`Remote: http://${remoteAddress()}  code ${code}`));
+  if (config.remote.enabled) startRemote();
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { pc?.stop(); process.exit(0); });
