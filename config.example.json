@@ -5,6 +5,7 @@
   "homeAssistant": {
     "url": "http://homeassistant.local:8123",
     "token": "",
+    "name": "Home",
     "entities": []
   },
   "claude": { "enabled": true, "showTitles": true },

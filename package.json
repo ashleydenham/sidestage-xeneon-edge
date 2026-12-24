@@ -5,6 +5,16 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node server/index.mjs", "test": "node --test \"test/*.test.mjs\"" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "heic-convert": "^2.1.0",
+    "kuromoji": "^0.1.2",
+    "pinyin-pro": "^3.29.5"
+  }
 }

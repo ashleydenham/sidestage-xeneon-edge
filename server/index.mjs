@@ -8,6 +8,7 @@ import { ROOT, loadConfig } from './config.mjs';
 import { Home } from './home.mjs';
 import { findLyrics, searchSongs } from './lyrics.mjs';
 import { Pc } from './pc.mjs';
+import { artJpeg } from './art.mjs';
 import { Tv } from './tv.mjs';
 
 const APPS = ['clock', 'sing', 'game', 'claude', 'home', 'tv'];
@@ -242,6 +243,7 @@ async function screenRequest(req, res) {
   if (p.startsWith('/art/tv/')) {
     const r = await fetch(`${config.appleTv.url}/art`, { signal: AbortSignal.timeout(4000) });
     const type = r.headers.get('content-type') || '';
+    if (r.ok && /^image\/hei[cf]$/.test(type)) return send(res, 200, await artJpeg(p, Buffer.from(await r.arrayBuffer())), 'image/jpeg');
     if (!r.ok || !/^image\/(png|jpe?g|webp)$/.test(type)) return send(res, 404, { error: 'No artwork' });
     return send(res, 200, Buffer.from(await r.arrayBuffer()), type);
   }

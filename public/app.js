@@ -50,6 +50,8 @@ function follow(s) {
 open(single || (DEMO && params.get('app')) || 'clock');
 listen((s) => {
   state = s;
+  const homeTab = rail.querySelector('[data-app="home"]').lastChild;
+  if (s.home?.name && homeTab.textContent !== s.home.name) homeTab.textContent = s.home.name;
   // Sing and game keep running in the background: one watches for lyrics, one keeps its chart.
   apps.sing.update(s);
   apps.game.update(s);

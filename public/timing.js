@@ -9,14 +9,16 @@ export function syllables(word) {
   return Math.max(1, groups?.length || 0);
 }
 
-const lineSyllables = (text) => text.split(/\s+/).filter(Boolean).reduce((n, w) => n + syllables(w), 0);
+/** Syllables in a line. Lines spelled out in English letters come with their own count. */
+const lineSyllables = (line) => (line.say ? line.say.reduce((n, w) => n + w.beats, 0)
+  : line.text.split(/\s+/).filter(Boolean).reduce((n, w) => n + syllables(w), 0));
 
 /** When the singing of line i finishes. */
 export function lineEnd(lines, i) {
   const line = lines[i];
   const gap = (lines[i + 1]?.t ?? line.t + 8) - line.t;
   if (line.words?.length) return Math.min(line.t + gap, line.words.at(-1).t + 0.8);
-  const natural = 0.6 + lineSyllables(line.text) * 0.34;
+  const natural = 0.6 + lineSyllables(line) * 0.34;
   // Close lines are sung right up to the next one. After a long gap, assume a natural pace.
   return line.t + (gap <= natural * 1.8 ? gap * 0.94 : natural * 1.2);
 }
@@ -27,8 +29,8 @@ export function lineProgress(lines, i, t) {
 }
 
 /** How full each word is, 0 to 1, when the line is p of the way through. */
-export function wordFill(words, p) {
-  const weights = words.map(syllables);
+export function wordFill(words, p, beats = words.map(syllables)) {
+  const weights = beats.map((b) => Math.max(b, 0.01));
   const total = weights.reduce((a, b) => a + b, 0) || 1;
   let before = 0;
   return weights.map((w) => {
@@ -57,7 +59,7 @@ export function prepare(lines) {
     const brokenOff = prev && line.t - prev.end > 3;
     if (prev && (run >= 4 || (brokenOff && run >= 2))) { singer = 1 - singer; run = 0; }
     run += 1;
-    out.push({ ...line, end, singer, pace: lineSyllables(line.text) / Math.max(0.5, end - line.t) });
+    out.push({ ...line, end, singer, pace: lineSyllables(line) / Math.max(0.5, end - line.t) });
   });
   return out;
 }

@@ -4,11 +4,11 @@ Six full-screen touch apps for the Corsair Xeneon Edge: karaoke, games, Claude, 
 
 ![Sing: yellow crossing the stage behind a lyric line as it is sung, with the next line and a map of the song below](docs/sing.png)
 
-Sidestage runs on your own PC. It has no account and nothing to install besides Node.js.
+Sidestage runs on your own PC. It has no account, and Node.js is the only thing you need to install.
 
 ## The apps
 
-**Sing** shows the words to whatever is playing, as large as they will fit. Colour crosses the whole stage as you sing, and each letter turns dark as it passes. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. You can also search for a song and sing it without a player.
+**Sing** shows the words to whatever is playing, as large as they will fit. Colour crosses the whole stage as you sing, and each letter turns dark as it passes. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. You can also search for a song and sing it without a player. Songs in Japanese, Korean, Chinese, Russian, Greek and Hindi are spelled in English letters so anyone can join in: tap Phonetics to see the original. When a song has words in more than one language, tap the language to change it.
 
 ![Game: graphics card load above a centre line and processor load below](docs/game.png)
 
@@ -20,7 +20,7 @@ Sidestage runs on your own PC. It has no account and nothing to install besides 
 
 ![Home: a row of windows that light up, with blinds that show the brightness](docs/home.png)
 
-**Home** turns each light into a window. Tap it to switch the light. Drag up or down on a dimmable light to move the blind and set the brightness. The glass takes the colour of the real light. Your Home Assistant scenes sit beside it, or a few ready-made moods if you have none.
+**Home** turns each light into a window. Tap it to switch the light. Drag up or down on a dimmable light to move the blind and set the brightness. The glass takes the colour of the real light. Garage doors, TVs and speakers can sit alongside: a door asks for a second tap before it moves, and a speaker's window is its volume. Your Home Assistant scenes sit beside it, or a few ready-made moods if you have none.
 
 ![TV: a large pad to press or swipe, with buttons and apps beside it](docs/tv.png)
 
@@ -39,7 +39,7 @@ You need Windows 10 or 11 and [Node.js](https://nodejs.org) 20 or newer.
 1. Download this repository (Code, then Download ZIP) and unzip it.
 2. Double-click `Start Sidestage.cmd`.
 
-Sidestage finds the Edge and opens on it full screen. To close it, tap it and press Alt+F4. To start it with Windows, press Win+R, enter `shell:startup`, and put a shortcut to `Start Sidestage.cmd` in the folder that opens.
+Sidestage finds the Edge and opens on it full screen. To close it, tap it and press Alt+F4. To get an icon for it, right-click `add-to-start-menu.ps1`, choose Run with PowerShell, then find Sidestage in the Start menu, right-click it and choose Pin to taskbar. To start it with Windows, press Win+R, enter `shell:startup`, and put a shortcut to `Start Sidestage.cmd` in the folder that opens.
 
 To look around with made-up data, open `http://127.0.0.1:4747/?demo` while Sidestage is running.
 
@@ -75,13 +75,15 @@ Replace the address with the one `--scan` shows. The bridge is new and has had l
 
 Lyrics come from [LRCLIB](https://lrclib.net), a free community library. Most songs there have a time for each line but not for each word, so Sidestage estimates the pace inside a line from its syllables. If a whole song runs early or late, tap Later or Sooner.
 
+The phonetics are worked out on your PC. Japanese uses the [kuromoji](https://github.com/takuyaa/kuromoji.js) dictionary and Chinese uses [pinyin-pro](https://github.com/zh-lx/pinyin-pro); both are downloaded from npm the first time Sidestage starts. A dictionary can't always tell which way a singer reads a word, so expect the odd slip.
+
 ### Remote for a Mac or phone
 
 Set `remote.enabled` to `true`. The Sing screen then shows an address and a six-digit code. Open the address on any device on your network to search, queue songs, pause, and switch apps. Windows may ask whether to allow Node.js through the firewall: allow it on private networks only.
 
 ### Home Assistant
 
-In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. It never picks switches, because one may be the plug your PC or router runs on. To choose your own, list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`. To show a different name, use `{ "id": "light.kitchen", "name": "Kitchen" }`.
+In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. It never picks switches, because one may be the plug your PC or router runs on. To choose your own, list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`. To show a different name, use `{ "id": "light.kitchen", "name": "Kitchen" }`. Garage doors (`cover`), TVs and speakers (`media_player`) only appear if you list them. To make Home about one room, set `homeAssistant.name`, for example `"Workshop"`.
 
 ### Apple TV remote
 

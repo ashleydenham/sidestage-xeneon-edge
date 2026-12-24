@@ -5,8 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { ClaudeHistory, projectName, readEntry, readLimits, summarise, topicOf } from '../server/claude.mjs';
 import { moodService, serviceFor, shapeStates } from '../server/home.mjs';
-import { cleanTitle, parseLrc, pickBest } from '../server/lyrics.mjs';
+import { askedFor, cleanTitle, parseLrc, pickBest } from '../server/lyrics.mjs';
 import { parseGpu } from '../server/pc.mjs';
+import { korean, language, phonetics, romaji } from '../server/phonetics.mjs';
 import { Tv, findTv, pickApps, tvService } from '../server/tv.mjs';
 import { lineEnd, lineProgress, syllables, wordFill } from '../public/timing.js';
 
@@ -146,4 +147,52 @@ test('switches are never picked unasked, and moods use what a light can do', () 
   assert.deepEqual(moodService(b, 'sing')[2], { entity_id: 'light.b' });
   assert.equal(moodService(a, 'off')[1], 'turn_off');
   assert.equal(moodService(a, 'nope'), null);
+});
+
+test('spells Korean the way it is said', () => {
+  const said = { 좋아: 'joa', 같이: 'gachi', 없어: 'eopseo', 못해: 'mothae', 독립: 'dongnip', 한국말: 'hangungmal', 신라: 'shilla', 감사합니다: 'gamsahamnida' };
+  for (const [word, sound] of Object.entries(said)) assert.equal(korean(word), sound);
+});
+
+test('spells Japanese kana, with small and long sounds', () => {
+  assert.equal(romaji('きゃりーぱみゅぱみゅ'), 'kyariipamyupamyu');
+  assert.equal(romaji('マッチ'), 'matchi');
+  assert.equal(romaji('ファイティン'), 'faitin');
+  assert.equal(romaji('しんよう'), "shin'you");
+});
+
+test('spells whole lines and leaves the English in them alone', async () => {
+  const line = async (l) => (await phonetics([l, l]))[0].map((w) => w.text).join(' ');
+  assert.equal(await line('東京へ行きたい baby'), 'toukyou e ikitai baby');
+  assert.equal(await line('私は「さよなら」と言った。'), 'watashi wa "sayonara" to itta.');
+  assert.equal(await line('你好朋友们, hello'), 'ni hao peng you men, hello');
+  assert.equal(await phonetics(['Only English here']), null);
+  const [mixed, english] = await phonetics(['사랑해 너를 정말로', 'Hey boy']);
+  assert.deepEqual(mixed.map((w) => w.beats), [3, 2, 3]);
+  assert.equal(english, null);
+});
+
+test('knows which language a song is in and which one was asked for', () => {
+  assert.equal(language('後がない Pity my bad boy 見事な手口ね'), 'ja');
+  assert.equal(language('똑바로 해, 넌 정말'), 'ko');
+  assert.equal(language('月亮代表我的心'), 'zh');
+  assert.equal(language('Bésame mucho'), null);
+  assert.equal(askedFor('Song (Japanese Version)'), 'ja');
+  assert.equal(askedFor('Song'), null);
+});
+
+test('garage doors only do what the screen said, and speakers mute rather than switch off', () => {
+  const [door, tv, bar] = shapeStates([
+    { entity_id: 'cover.shed', state: 'closed', attributes: {} },
+    { entity_id: 'media_player.tv', state: 'off', attributes: { device_class: 'tv' } },
+    { entity_id: 'media_player.bar', state: 'playing', attributes: { volume_level: 0.53 } }], ['cover.shed', 'media_player.tv', 'media_player.bar']);
+  assert.deepEqual(serviceFor(door, 'open'), ['cover', 'open_cover', { entity_id: 'cover.shed' }]);
+  assert.equal(serviceFor(door, 'close'), null);
+  assert.equal(serviceFor(door, 'tap'), null);
+  assert.equal(serviceFor({ ...door, state: 'opening' }, 'open'), null);
+  assert.equal(serviceFor(tv, 'tap')[1], 'turn_on');
+  assert.equal(bar.level, 53);
+  assert.deepEqual(serviceFor(bar, 'level', 40)[2], { entity_id: 'media_player.bar', volume_level: 0.4 });
+  assert.deepEqual(serviceFor(bar, 'tap')[2], { entity_id: 'media_player.bar', is_volume_muted: true });
+  assert.deepEqual(shapeStates([{ entity_id: 'cover.shed', state: 'closed' }]), []);
 });

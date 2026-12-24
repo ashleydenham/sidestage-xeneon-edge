@@ -6,6 +6,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } },
 };
 
+const LANGUAGES = { ja: 'Japanese', ko: 'Korean', zh: 'Chinese', other: 'Original' };
+
 export function createSing() {
   const el = h('section', { class: 'app sing' });
   let state = null;
@@ -14,6 +16,7 @@ export function createSing() {
   let line = -1;
   let seen = { position: 0, at: 0 };
   let duet = store.get('duet', false);
+  let phonetic = store.get('phonetic', true); // other languages in English letters
   let parts = {};
   let picker = null;
   let timing = false; // whether the lyric timing buttons are open
@@ -29,11 +32,22 @@ export function createSing() {
     song = { key, lines: null, plain: null };
     const d = await get('/api/lyrics').catch(() => null);
     if (!d || d.key !== key || song.key !== key) { if (song.key === key) song.key = null; return; }
-    const lines = d.lines?.length ? prepare(d.lines) : [];
-    song = { key, lines: lines.length ? lines : null, plain: d.plain, instrumental: d.instrumental };
+    song = { key, data: d, instrumental: d.instrumental };
+    useVersion(store.get(`language-${key}`, d.language));
+  }
+
+  /** Some songs come in several languages under one title. This picks which words to show. */
+  function useVersion(name) {
+    const d = song.data;
+    const v = d.versions?.[name] || d;
+    const lines = v.lines?.length ? prepare(v.lines) : [];
+    Object.assign(song, { language: d.versions?.[name] ? name : d.language, lines: lines.length ? lines : null,
+      plain: v.plain, plainSay: v.plainSay, foreign: Boolean(v.plainSay || lines.some((l) => l.say)) });
     shown = null;
     render();
   }
+
+  const spelled = (l) => (phonetic && l?.say ? l.say.map((w) => w.text).join(' ') : l?.text || '');
 
   function update(next) {
     state = next;
@@ -59,7 +73,7 @@ export function createSing() {
       value.textContent = `${nudge() >= 0 ? '+' : '−'}${Math.abs(nudge()).toFixed(1)}s`;
     };
     return h('header', {},
-      now.art && h('img', { class: 'art', src: now.art, alt: '' }),
+      now.art && h('img', { class: 'art', src: now.art, alt: '', onerror: (e) => e.currentTarget.remove() }),
       h('div', { class: 'what' }, h('b', { class: 'clip' }, now.title), h('span', { class: 'clip' }, now.artist)),
       song.lines && h('div', { class: 'nudge' },
         timing && [h('button', { class: 'pill', 'aria-label': 'Lyrics later', onclick: move(-0.2) }, 'Later'), value,
@@ -69,6 +83,15 @@ export function createSing() {
           el.querySelector('header').replaceWith(header());
           el.querySelector('.timing').focus({ preventScroll: true });
         } }, timing ? 'Done' : 'Timing')),
+      Object.keys(song.data?.versions || {}).length > 1 && h('button', { class: 'pill', 'aria-label': `Lyrics in ${LANGUAGES[song.language]}. Change language`, onclick: () => {
+        const all = Object.keys(song.data.versions);
+        const next = all[(all.indexOf(song.language) + 1) % all.length];
+        store.set(`language-${song.key}`, next);
+        useVersion(next);
+      } }, LANGUAGES[song.language]),
+      song.foreign && h('button', { class: 'pill', 'aria-pressed': String(phonetic), onclick: () => {
+        phonetic = !phonetic; store.set('phonetic', phonetic); shown = null; render();
+      } }, 'Phonetics'),
       song.lines && h('button', { class: 'pill', 'aria-pressed': String(duet), onclick: () => {
         duet = !duet; store.set('duet', duet); shown = null; render();
       } }, 'Duet'),
@@ -131,7 +154,7 @@ export function createSing() {
       parts.lyric = h('div', { class: 'lyric' }, parts.band, h('div', { class: 'after' }, parts.next, parts.who));
       el.replaceChildren(header(), parts.lyric, footer());
     } else if (mode === 'plain') {
-      el.replaceChildren(header(), h('div', { class: 'plain', tabindex: '0' }, song.plain), footer());
+      el.replaceChildren(header(), h('div', { class: 'plain', tabindex: '0' }, (phonetic && song.plainSay) || song.plain), footer());
     } else {
       const waiting = state.lyrics.loading || (song.key !== state.lyrics.key && !state.lyrics.error);
       const words = state.lyrics.error || (waiting ? 'Finding the words'
@@ -223,11 +246,13 @@ export function createSing() {
     const l = song.lines[i];
     // Named as well as coloured, for anyone who cannot tell the two colours apart.
     parts.who.textContent = duet ? `Singer ${singer(l) + 1}` : '';
-    const words = l.words ? l.words.map((w) => w.text) : l.text.split(' ');
+    const say = phonetic && l.say;
+    parts.beats = say ? say.map((w) => w.beats) : undefined;
+    const words = say ? say.map((w) => w.text) : l.words ? l.words.map((w) => w.text) : l.text.split(' ');
     parts.lyric.className = `lyric singer-${singer(l)} ${afterBreak(i) ? 'cued' : ''}`;
     parts.words = words.map((w) => h('span', {}, w));
     parts.now.replaceChildren(...parts.words.flatMap((s, n) => (n ? [' ', s] : [s])));
-    parts.next.textContent = song.lines[i + 1]?.text || '';
+    parts.next.textContent = spelled(song.lines[i + 1]);
     fitNext(parts.next);
     fit(parts.now);
     layRows();
@@ -279,7 +304,7 @@ export function createSing() {
     const i = lineAt(song.lines, t);
     if (i !== line) showLine(i);
     const l = song.lines[i];
-    const fill = l.words ? stampedFill(l.words, l.end, t) : wordFill(parts.words.map((s) => s.textContent), Math.max(0, Math.min(1, (t - l.t) / (l.end - l.t))));
+    const fill = l.words && !parts.beats ? stampedFill(l.words, l.end, t) : wordFill(parts.words.map((s) => s.textContent), Math.max(0, Math.min(1, (t - l.t) / (l.end - l.t))), parts.beats);
     paint(fill);
     // Count in when there was a break before this line.
     const wait = l.t - t;

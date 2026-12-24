@@ -45,7 +45,7 @@ export function createClock(open) {
     if (waiting) rows.push(['claude', waiting.name, 'Claude has finished and is waiting for you']);
     else if (working) rows.push(['claude', working.name, 'Claude is working on this']);
     const lit = s.home.items.filter((i) => i.kind === 'light' && i.on).length;
-    if (s.home.ready && !s.home.error) rows.push(['home', lit ? `${lit} ${lit === 1 ? 'light' : 'lights'} on` : 'All lights off', 'Home']);
+    if (s.home.ready && !s.home.error) rows.push(['home', lit ? `${lit} ${lit === 1 ? 'light' : 'lights'} on` : 'All lights off', s.home.name || 'Home']);
     const id = JSON.stringify(rows);
     if (id === last) return;
     last = id;
@@ -187,8 +187,43 @@ export function createHome() {
   let last = '';
   let dragging = false;
 
+  /** A garage door: a roller that is down when it is shut. It asks for a second tap before it moves. */
+  function door(item) {
+    const moving = { opening: 'Opening', closing: 'Closing' }[item.state];
+    const label = h('div', { class: 'level' });
+    const rest = () => { label.textContent = item.offline ? 'Offline' : moving || (item.state === 'closed' ? 'Closed' : item.state === 'open' ? 'Open' : 'Not known'); };
+    const next = item.state === 'closed' ? 'open' : item.state === 'open' ? 'close' : null;
+    let armed = null;
+    let armedAt = 0;
+    const node = h('button', { class: `pane door ${item.on ? 'on' : ''} ${item.offline ? 'offline' : ''}`, disabled: item.offline || !next, 'data-id': item.id,
+      onclick: () => {
+        if (armed && performance.now() - armedAt < 600) return; // a stray double tap is not a yes
+        node.classList.toggle('armed', !armed);
+        if (!armed) {
+          label.textContent = `Tap again to ${next}`;
+          armedAt = performance.now();
+          armed = setTimeout(() => { armed = null; node.classList.remove('armed'); rest(); }, 4000);
+          return;
+        }
+        clearTimeout(armed);
+        armed = null;
+        label.textContent = next === 'open' ? 'Opening' : 'Closing';
+        node.disabled = true;
+        // Doors take a while. If nothing is heard back, let it be tried again.
+        setTimeout(() => { node.disabled = false; rest(); }, 20000);
+        post('/api/home', { id: item.id, action: next });
+      } },
+    h('div', { class: 'glass' }, h('div', { class: 'blind', style: { height: moving ? '50%' : item.on ? '12%' : '100%' } })),
+    h('div', { class: 'sill' }), h('div', { class: 'name clip' }, item.name), label);
+    label.setAttribute('aria-live', 'polite');
+    rest();
+    return node;
+  }
+
   function pane(item) {
-    const level = item.kind === 'light' ? item.level : item.on ? 100 : 0;
+    if (item.kind === 'cover') return door(item);
+    const sound = item.kind === 'media_player' && !item.power;
+    const level = item.kind === 'light' || sound ? item.level : item.on ? 100 : 0;
     const blind = h('div', { class: 'blind' });
     const label = h('div', { class: 'level' });
     const node = h('button', { class: `pane ${item.offline ? 'offline' : ''}`, disabled: item.offline, 'data-id': item.id, 'aria-pressed': String(item.on), 'aria-label': item.name },
@@ -198,7 +233,7 @@ export function createHome() {
     const paint = (v) => {
       node.classList.toggle('on', v > 0);
       blind.style.height = v > 0 ? `${(100 - v) * 0.9}%` : '0';
-      label.textContent = item.offline ? 'Offline' : v <= 0 ? 'Off' : item.dimmable ? `${Math.round(v)}%` : 'On';
+      label.textContent = item.offline ? 'Offline' : v <= 0 ? (item.muted ? 'Muted' : sound && item.awake ? 'Silent' : 'Off') : sound ? `Volume ${Math.round(v)}%` : item.dimmable ? `${Math.round(v)}%` : 'On';
     };
     paint(level);
     let start = null;
@@ -258,7 +293,7 @@ export function createHome() {
       return;
     }
     const focused = document.activeElement?.dataset.id;
-    const panes = items.filter((i) => ['light', 'switch', 'fan', 'input_boolean'].includes(i.kind));
+    const panes = items.filter((i) => ['light', 'switch', 'fan', 'input_boolean', 'cover', 'media_player'].includes(i.kind));
     const scenes = items.filter((i) => ['scene', 'script'].includes(i.kind));
     const temps = items.filter((i) => i.kind === 'climate');
     el.replaceChildren(h('div', { class: `house ${panes.length < 5 ? 'few' : ''}` }, panes.slice(0, 10).map(pane)),

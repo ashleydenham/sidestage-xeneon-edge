@@ -26,13 +26,13 @@ export function moodService(light, id) {
 }
 
 export function shapeStates(states, wanted = []) {
-  const usable = states.filter((s) => [...TOGGLES, ...BUTTONS, 'climate'].includes(domainOf(s.entity_id)));
+  const usable = states.filter((s) => [...TOGGLES, ...BUTTONS, 'climate', 'cover', 'media_player'].includes(domainOf(s.entity_id)));
   let list;
   if (wanted.length) {
     list = wanted.map((w) => usable.find((s) => s.entity_id === (w.id || w))).filter(Boolean);
   } else {
-    // Nothing chosen yet: lights, scenes and heating only. Switches are left out, because one of
-    // them may be the plug that this PC, the router or a freezer runs on.
+    // Nothing chosen yet: lights, scenes and heating only. Doors are left out so nobody opens one
+    // by surprise, and switches because one may be the plug this PC, the router or a freezer runs on.
     const take = (domains, n) => usable
       .filter((s) => domains.includes(domainOf(s.entity_id)) && s.state !== 'unavailable').slice(0, n);
     list = [...take(['light'], 9), ...take(['scene'], 5), ...take(['climate'], 1)];
@@ -48,6 +48,16 @@ export function shapeStates(states, wanted = []) {
       if (item.on && Array.isArray(a.rgb_color)) item.rgb = a.rgb_color.slice(0, 3).map((v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0))));
       item.level = item.on ? Math.round(((a.brightness ?? 255) / 255) * 100) : 0;
     }
+    if (kind === 'cover') Object.assign(item, { on: s.state !== 'closed', state: s.state });
+    if (kind === 'media_player') {
+      // A TV gets an on and off tile. Anything else gets a volume tile, where a tap mutes it.
+      item.power = a.device_class === 'tv' || !Number.isFinite(a.volume_level);
+      const awake = !['off', 'standby', 'unavailable', 'unknown'].includes(s.state);
+      item.muted = awake && Boolean(a.is_volume_muted);
+      item.awake = awake;
+      item.on = awake && !item.muted;
+      if (!item.power) Object.assign(item, { dimmable: awake, level: item.on ? Math.round(a.volume_level * 100) : 0 });
+    }
     if (kind === 'climate') Object.assign(item, { now: a.current_temperature, target: a.temperature, mode: s.state });
     return item;
   });
@@ -60,6 +70,20 @@ export function serviceFor(item, action, value) {
     const pct = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
     return pct ? ['light', 'turn_on', { ...target, brightness_pct: pct }] : ['light', 'turn_off', target];
   }
+  if (item.kind === 'cover') {
+    // Asked for by name, never as a toggle, so an old screen can't do the opposite of what it says.
+    if (action === 'open' && item.state === 'closed') return ['cover', 'open_cover', target];
+    if (action === 'close' && item.state === 'open') return ['cover', 'close_cover', target];
+    return null;
+  }
+  if (item.kind === 'media_player') {
+    if (action === 'level' && !item.power && item.awake) {
+      return ['media_player', 'volume_set', { ...target, volume_level: Math.max(0, Math.min(100, Math.round(Number(value) || 0))) / 100 }];
+    }
+    if (action !== 'tap') return null;
+    if (item.power || !item.awake) return ['media_player', item.awake ? 'turn_off' : 'turn_on', target];
+    return ['media_player', 'volume_mute', { ...target, is_volume_muted: !item.muted }];
+  }
   if (action === 'temperature' && item.kind === 'climate') {
     const t = Number(value);
     return t >= 5 && t <= 35 ? ['climate', 'set_temperature', { ...target, temperature: t }] : null;
@@ -71,7 +95,8 @@ export function serviceFor(item, action, value) {
 }
 
 export class Home {
-  constructor({ url, token, entities }) {
+  constructor({ url, token, entities, name }) {
+    this.name = name || 'Home';
     this.url = (url || '').replace(/\/+$/, '');
     this.token = token;
     this.wanted = entities || [];
@@ -127,5 +152,5 @@ export class Home {
     return true;
   }
 
-  state() { return { ready: this.ready, error: this.error, items: this.items, moods: this.moods }; }
+  state() { return { name: this.name, ready: this.ready, error: this.error, items: this.items, moods: this.moods }; }
 }
