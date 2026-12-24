@@ -164,29 +164,47 @@ button { cursor: pointer; }
 .strip div { flex: 1 1 0; min-width: 12rem; padding: .8rem 1rem; display: flex; flex-direction: column; justify-content: space-between; background: #7a3424; font-size: 1.6rem; line-height: 1.1; }
 .strip b { font-weight: 400; color: #ffd9c2; }
 
-/* ---------- home: a lit window for every light, with the blind set by its brightness ---------- */
-.home { display: flex; gap: 3.5rem; }
-.house { flex: 1; min-width: 0; display: flex; gap: 1.8rem; }
-.pane { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; touch-action: none; max-width: 22rem; }
-.pane .glass { flex: 1; position: relative; border: .7rem solid #dfe9fb; background: #0a1f40; overflow: hidden; }
-.pane.on .glass { background: var(--glow, var(--light)); }
-.house.few .pane { max-width: 44rem; }
-.pane .blind { position: absolute; inset: 0 0 auto; background: repeating-linear-gradient(#dfe9fb 0 1.5rem, #b7c9e8 1.5rem 1.7rem); transition: height .15s; }
-.pane .bar { position: absolute; left: 0; right: 0; top: 50%; height: .5rem; background: #dfe9fb; }
-.pane .sill { height: 1.1rem; margin: 0 -.6rem; background: #dfe9fb; }
-.pane .name { font-size: 1.8rem; margin-top: 1rem; }
-.pane .level { font-size: 1.5rem; color: var(--soft); min-height: 2rem; }
-.pane.offline { opacity: .4; }
-.pane.door .glass { border-bottom: 0; }
-.pane.door .blind { background: repeating-linear-gradient(#b7c9e8 0 2.6rem, #8ea6cf 2.6rem 2.9rem); transition: height .6s; }
-.pane.door.armed .glass { outline: .5rem solid #ffcb5c; }
-.pane.door.armed .level { color: #ffcb5c; }
-.home aside { flex: 0 0 24rem; display: flex; flex-direction: column; gap: 1rem; }
-.home aside .scene { flex: 1; max-height: 8rem; text-align: left; font-size: 2.1rem; padding: 0 1.6rem; background: rgb(255 255 255 / .12); }
-.home aside .scene:active { background: var(--light); color: #23102e; }
-.climate { display: grid; grid-template-columns: 4.6rem 1fr 4.6rem; align-items: center; text-align: center; margin-bottom: auto; font-size: 1.6rem; }
-.climate b { font-size: 5.4rem; font-weight: 300; line-height: 1; }
-.climate span { grid-column: 1 / -1; color: var(--soft); margin-top: .5rem; }
+/* ---------- home: a tile for each thing, and one large colour picker ---------- */
+.line-icon { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.round .line-icon { width: 2.6rem; height: 2.6rem; fill: none; }
+.home { display: grid; grid-template-columns: minmax(0, 1fr) 60rem; gap: 4rem; }
+.home > .empty, .home > .things:last-child { grid-column: 1 / -1; }
+.things { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 1.4rem; }
+.tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(25rem, 1fr)); grid-auto-rows: minmax(0, 9.4rem); gap: 1rem; }
+.tile { --glow: var(--light); position: relative; min-width: 0; display: flex; align-items: center; gap: 1.3rem; padding: 0 1.4rem; text-align: left; border-radius: 1.2rem; background: rgb(255 255 255 / .07); overflow: hidden; }
+.tile.on { background: rgb(255 255 255 / .15); }
+.tile.dims { touch-action: none; }
+.tile .disc { flex: none; width: 5rem; height: 5rem; border-radius: 50%; display: grid; place-content: center; background: rgb(255 255 255 / .1); color: var(--soft); }
+.tile.on .disc { background: var(--glow); color: #0a1a35; }
+.tile .disc svg { width: 3rem; height: 3rem; }
+.tile .words { flex: 1; min-width: 0; }
+.tile b { display: block; font-weight: 400; font-size: 1.9rem; line-height: 1.25; }
+.tile .state { display: block; font-size: 1.5rem; color: var(--soft); }
+.tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: .6rem; background: rgb(255 255 255 / .1); }
+.tile .fill { display: block; height: 100%; background: var(--glow); }
+.tile:disabled { cursor: default; }
+.tile:disabled:not(.door) { opacity: .45; }
+.tile.armed { box-shadow: inset 0 0 0 .3rem var(--light); }
+.tile.armed .state { color: var(--light); }
+.climate .round { flex: none; font-size: 2.4rem; }
+.scenes { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; height: 6rem; }
+.scene { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 0 1rem; font-size: 1.8rem; border-radius: 3rem; background: rgb(255 255 255 / .1); }
+.scene i { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--light); }
+.scene.mood-bright i { background: #fff3df; } .scene.mood-cosy i { background: #ffa957; } .scene.mood-sing i { background: #b026ff; } .scene.mood-game i { background: #00b8cf; } .scene.mood-off i { background: none; box-shadow: inset 0 0 0 .2rem var(--soft); }
+.scene:active { background: var(--light); color: #23102e; }
+.colours { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 1.2rem; }
+.colours .which { flex: none; display: flex; gap: .8rem; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.colours .which .pill { flex: none; max-width: 22rem; }
+.colours .field { flex: 1; min-height: 0; background: linear-gradient(to top, #fff, transparent), linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.colours .field, .colours .white, .colours .bright { position: relative; border-radius: 1.2rem; touch-action: none; cursor: pointer; }
+.colours .dot { position: absolute; top: 50%; width: 3.4rem; height: 3.4rem; margin: -1.7rem; border-radius: 50%; border: .35rem solid #fff; box-shadow: 0 0 0 .2rem #0a1a35; pointer-events: none; }
+.colours .swatches { flex: none; display: flex; justify-content: space-between; }
+.colours .swatches button { width: 4.6rem; height: 4.6rem; border-radius: 50%; }
+.colours .swatches button:active { box-shadow: 0 0 0 .35rem #fff; }
+.colours .white { flex: none; height: 4.6rem; background: linear-gradient(to right, #ffa757, #ffdcb8, #f2f6ff); }
+.colours .bright { flex: none; height: 4.6rem; background: rgb(255 255 255 / .1); overflow: hidden; display: grid; place-items: center start; padding-left: 1.6rem; font-size: 1.7rem; }
+.colours .bright .fill { position: absolute; inset: 0 auto 0 0; background: rgb(255 255 255 / .24); }
+.colours .bright span { position: relative; }
 
 /* ---------- tv: a pad to press or swipe, the buttons, then the apps ---------- */
 .tv { display: grid; grid-template-columns: 62rem 1fr 44rem; gap: 4rem; }
@@ -259,6 +277,12 @@ button { cursor: pointer; }
 .settings .move.earlier svg { rotate: -90deg; }
 .settings .code { font-size: 1.8rem; color: var(--soft); }
 .settings .code b { display: block; font-size: 4.4rem; font-weight: 400; color: var(--text); }
+/* Two classes, to win over the typing layout above. */
+.picker.one { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 1.4rem; }
+.picker .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1rem; min-height: 0; }
+.picker .icons button { display: grid; place-content: center; justify-items: center; gap: 1rem; font-size: 1.7rem; background: rgb(255 255 255 / .1); }
+.picker .icons svg { width: 5rem; height: 5rem; }
+.picker .icons [aria-pressed="true"] { background: var(--light); color: #23102e; }
 .settings .keys [aria-pressed="true"] { background: var(--light); color: #23102e; }
 
 /* ---------- smaller iCUE slots ---------- */
@@ -275,6 +299,11 @@ button { cursor: pointer; }
   .timer.long .time { font-size: 11rem; }
   .timer .controls { flex-basis: 36rem; }
   .settings { grid-template-columns: 18rem 1fr; gap: 2rem; }
+  .home { grid-template-columns: minmax(0, 1fr) 42rem; gap: 2rem; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+  .tile .disc { width: 4rem; height: 4rem; }
+  .scene { font-size: 1.5rem; gap: .6rem; }
+  .colours .swatches button { width: 3.6rem; height: 3.6rem; }
   .settings .two { gap: 2rem; grid-template-columns: 1.8fr 1fr; }
   .settings .line { gap: .6rem; }
   .settings .line .pill { padding: 0 1rem; }
@@ -305,7 +334,9 @@ button { cursor: pointer; }
   .tv .buttons { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 5rem; }
   .tv .key { font-size: 1.7rem; }
   .game .plot, .claude > .day { display: none; }
-  .home aside, .pane:nth-child(n+5) { display: none; }
+  .home { grid-template-columns: 1fr; }
+  .home .colours { display: none; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tile .disc { width: 4rem; height: 4rem; }
   .empty h1 { font-size: 4rem; }
 }
-@media (prefers-reduced-motion: reduce) { .pane .blind { transition: none; } }

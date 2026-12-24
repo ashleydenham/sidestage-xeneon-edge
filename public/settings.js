@@ -1,11 +1,14 @@
 // Settings. Every change is saved as it is made, so there is no Save button to forget.
 import { get, h, icon, notice, post, store } from './core.js';
+import { CHOICES, iconFor, lineIcon } from './icons.js';
 import { keyboard } from './keyboard.js';
 
 const TILES = ['light', 'switch', 'fan', 'input_boolean', 'cover', 'media_player'];
 const GROUPS = [['Lights', ['light'], 10], ['Garage doors and blinds', ['cover'], 10], ['Sound and TVs', ['media_player'], 10],
   ['Switches and fans', ['switch', 'fan', 'input_boolean'], 10], ['Scenes and scripts', ['scene', 'script'], 5], ['Heating and cooling', ['climate'], 1]];
 const MOST_APPS = 12;
+const ICON_NAMES = { bulb: 'Bulb', lamp: 'Lamp', wall: 'Wall light', spot: 'Spotlight', strip: 'Light strip', garage: 'Garage', gate: 'Gate', door: 'Door', blind: 'Blind',
+  speaker: 'Speaker', soundbar: 'Soundbar', tv: 'TV', plug: 'Plug', fan: 'Fan', tools: 'Tools', star: 'Star' };
 
 /** Whether one more of this kind would still fit on the Home screen. */
 export function roomFor(kind, chosenKinds) {
@@ -97,6 +100,23 @@ export function createSettings(app) {
     input.focus({ preventScroll: true });
   }
 
+  /** Asks which picture to use for a device. */
+  function askIcon(name, now, done) {
+    const f = document.activeElement?.dataset.f;
+    const close = () => {
+      dialog.remove();
+      dialog = null;
+      menu.inert = page.inert = false;
+      if (f) el.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
+    };
+    dialog = h('div', { class: 'picker one', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Icon for ${name}`, onkeydown: (e) => { if (e.key === 'Escape') close(); } },
+      h('div', { class: 'bar' }, h('span', {}, `Icon for ${name}`), h('button', { class: 'pill', onclick: close }, 'Cancel')),
+      h('div', { class: 'icons' }, CHOICES.map((c) => h('button', { 'aria-pressed': String(c === now), onclick: () => { close(); done(c); } }, lineIcon(c), h('span', {}, ICON_NAMES[c])))));
+    menu.inert = page.inert = true;
+    el.append(dialog);
+    (dialog.querySelector('[aria-pressed="true"]') || dialog.querySelector('button')).focus({ preventScroll: true });
+  }
+
   // ---------- pages ----------
   function tabs() {
     const { tabs: order, hidden } = state.screen;
@@ -127,10 +147,16 @@ export function createSettings(app) {
       put([...d.chosen, { id: x.id, name: '' }]);
     };
     return [name, h('div', { class: 'two' },
-      list('chosen', `On ${names.home} now`, d.chosen.map((c, n) => row(label(c), !known.has(c.id) ? 'Not in Home Assistant any more' : known.get(c.id).offline ? 'Offline' : null,
+      list('chosen', `On ${names.home} now`, d.chosen.map((c, n) => {
+        const kind = c.id.split('.')[0];
+        const picture = iconFor({ kind, name: label(c), icon: c.icon });
+        const line = row(label(c), !known.has(c.id) ? 'Not in Home Assistant any more' : known.get(c.id).offline ? 'Offline' : null,
         small('Move up', label(c), () => put(moved(d.chosen, n, -1)), n === 0), small('Move down', label(c), () => put(moved(d.chosen, n, 1)), n === d.chosen.length - 1),
         pill('Rename', label(c), () => ask({ title: `New name for ${label(c)}`, value: label(c), save: (v) => put(d.chosen.map((x) => (x === c ? { ...x, name: v } : x))) })),
-        pill('Take off', label(c), () => put(d.chosen.filter((x) => x !== c)), { disabled: d.chosen.length === 1 })))),
+        pill('Take off', label(c), () => put(d.chosen.filter((x) => x !== c)), { disabled: d.chosen.length === 1 }));
+        if (TILES.includes(kind)) line.prepend(h('button', { class: 'round', 'aria-label': `Change the icon for ${label(c)}`, 'data-f': `Icon ${c.id}`, onclick: () => askIcon(label(c), picture, (icon) => put(d.chosen.map((x) => (x === c ? { ...x, icon } : x)))) }, lineIcon(picture)));
+        return line;
+      })),
       list('all', 'Add from Home Assistant', GROUPS.map(([title, group]) => {
         const items = d.all.filter((x) => group.includes(x.kind) && !d.chosen.some((c) => c.id === x.id));
         return items.length ? [h('h3', {}, title), title.startsWith('Switches') && h('p', { class: 'soft' }, 'One tap turns these off. Leave out any plug that runs this PC, the internet or a freezer.'),

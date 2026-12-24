@@ -1,5 +1,6 @@
 import { DEMO, h, icon, listen, params, post } from './core.js';
-import { createClaude, createClock, createGame, createHome } from './panels.js';
+import { createHome } from './home.js';
+import { createClaude, createClock, createGame } from './panels.js';
 import { createSettings } from './settings.js';
 import { createSing } from './sing.js';
 import { createTimer } from './timer.js';

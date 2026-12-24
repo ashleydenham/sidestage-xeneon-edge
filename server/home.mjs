@@ -45,9 +45,15 @@ export function shapeStates(states, wanted = []) {
     const kind = domainOf(s.entity_id);
     const item = { id: s.entity_id, kind, on: s.state === 'on', offline: s.state === 'unavailable',
       name: wanted.find((w) => w.id === s.entity_id)?.name || nameOf(s) };
+    const picture = wanted.find((w) => w.id === s.entity_id)?.icon;
+    if (picture) item.icon = picture;
     if (kind === 'light') {
       item.modes = a.supported_color_modes || [];
       item.dimmable = item.modes.some((m) => m !== 'onoff');
+      item.colour = item.modes.some((m) => COLOURS.includes(m));
+      if (item.modes.includes('color_temp')) item.kelvins = [a.min_color_temp_kelvin || 2700, a.max_color_temp_kelvin || 6500];
+      if (item.on && a.color_mode === 'color_temp') item.kelvin = a.color_temp_kelvin;
+      if (item.on && Array.isArray(a.hs_color)) item.hs = a.hs_color.slice(0, 2).map((v) => Math.round(Number(v) || 0));
       if (item.on && Array.isArray(a.rgb_color)) item.rgb = a.rgb_color.slice(0, 3).map((v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0))));
       item.level = item.on ? Math.round(((a.brightness ?? 255) / 255) * 100) : 0;
     }
@@ -72,6 +78,15 @@ export function serviceFor(item, action, value) {
   if (action === 'level' && item.kind === 'light') {
     const pct = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
     return pct ? ['light', 'turn_on', { ...target, brightness_pct: pct }] : ['light', 'turn_off', target];
+  }
+  if (action === 'colour' && item.kind === 'light') {
+    const [hue, sat] = Array.isArray(value) ? value.map(Number) : [];
+    return item.colour && hue >= 0 && hue <= 360 && sat >= 0 && sat <= 100 ? ['light', 'turn_on', { ...target, hs_color: [hue, sat] }] : null;
+  }
+  if (action === 'white' && item.kind === 'light') {
+    const k = Number(value);
+    if (!item.kelvins || !Number.isFinite(k)) return null;
+    return ['light', 'turn_on', { ...target, color_temp_kelvin: Math.round(Math.max(item.kelvins[0], Math.min(item.kelvins[1], k))) }];
   }
   if (item.kind === 'cover') {
     // Asked for by name, never as a toggle, so an old screen can't do the opposite of what it says.
@@ -140,8 +155,8 @@ export class Home {
     const all = this.raw.filter((s) => KINDS.includes(domainOf(s.entity_id)))
       .map((s) => ({ id: s.entity_id, kind: domainOf(s.entity_id), name: nameOf(s), offline: s.state === 'unavailable' }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const chosen = this.wanted.length ? this.wanted.map((w) => ({ id: w.id || w, name: w.name || '' }))
-      : this.items.map((i) => ({ id: i.id, name: '' }));
+    const chosen = this.wanted.length ? this.wanted.map((w) => ({ id: w.id || w, name: w.name || '', icon: w.icon || '' }))
+      : this.items.map((i) => ({ id: i.id, name: '', icon: '' }));
     return { name: this.name, ready: this.ready, error: this.error, all, chosen };
   }
 
@@ -159,6 +174,14 @@ export class Home {
   async act(id, action, value) {
     if (action === 'mood') {
       const calls = this.items.filter((i) => i.kind === 'light').map((l) => moodService(l, id)).filter(Boolean);
+      await Promise.all(calls.map((c) => this.call(`services/${c[0]}/${c[1]}`, c[2])));
+      await this.refresh();
+      return calls.length > 0;
+    }
+    if (id === 'lights' && ['colour', 'white', 'level'].includes(action)) {
+      // Every light the colour picker covers, each doing as much of it as it can.
+      const calls = this.items.filter((i) => i.kind === 'light' && !i.offline && (i.colour || i.kelvins))
+        .map((l) => serviceFor(l, action, value)).filter(Boolean);
       await Promise.all(calls.map((c) => this.call(`services/${c[0]}/${c[1]}`, c[2])));
       await this.refresh();
       return calls.length > 0;

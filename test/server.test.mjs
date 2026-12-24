@@ -11,6 +11,7 @@ import { korean, language, phonetics, romaji } from '../server/phonetics.mjs';
 import { TABS, checkSetting, tabOrder } from '../server/settings.mjs';
 import { loadConfig, saveConfig } from '../server/config.mjs';
 import { Tv, findTv, pickApps, tvService } from '../server/tv.mjs';
+import { hsCss, iconFor } from '../public/icons.js';
 import { lineEnd, lineProgress, syllables, wordFill } from '../public/timing.js';
 
 test('reads line stamps, repeated lines, offsets and word stamps', () => {
@@ -224,4 +225,21 @@ test('saving a setting keeps the rest of config.json, and never replaces a broke
   fs.writeFileSync(file, '{oops');
   assert.throws(() => saveConfig(checkSetting('remote', false), file));
   assert.equal(fs.readFileSync(file, 'utf8'), '{oops');
+});
+
+test('colours and whites go only to lights that can show them', () => {
+  const [strip, plain] = shapeStates([
+    { entity_id: 'light.strip', state: 'on', attributes: { supported_color_modes: ['color_temp', 'rgbw'], color_mode: 'rgbw', hs_color: [280.4, 90.2], brightness: 128, min_color_temp_kelvin: 2700, max_color_temp_kelvin: 5000 } },
+    { entity_id: 'light.plain', state: 'on', attributes: { supported_color_modes: ['brightness'], brightness: 255 } }]);
+  assert.deepEqual([strip.colour, strip.hs, strip.kelvin, strip.kelvins], [true, [280, 90], undefined, [2700, 5000]]);
+  assert.deepEqual(serviceFor(strip, 'colour', [120, 100]), ['light', 'turn_on', { entity_id: 'light.strip', hs_color: [120, 100] }]);
+  assert.equal(serviceFor(strip, 'white', 9000)[2].color_temp_kelvin, 5000);
+  for (const bad of [null, [400, 50], ['x', 1], [1]]) assert.equal(serviceFor(strip, 'colour', bad), null);
+  assert.equal(serviceFor(plain, 'colour', [120, 100]), null);
+  assert.equal(serviceFor(plain, 'white', 3000), null);
+  assert.deepEqual(checkSetting('entities', [{ id: 'light.a', icon: 'strip' }, { id: 'light.b', icon: '<b>' }]),
+    { homeAssistant: { entities: [{ id: 'light.a', icon: 'strip' }, { id: 'light.b' }] } });
+  assert.deepEqual([hsCss(0, 100), hsCss(120, 100), hsCss(240, 100), hsCss(50, 0)], ['rgb(255 0 0)', 'rgb(0 255 0)', 'rgb(0 0 255)', 'rgb(255 255 255)']);
+  assert.equal(iconFor({ kind: 'cover', name: 'Shed door', on: true }), 'garage-open');
+  assert.equal(iconFor({ kind: 'light', name: 'Strip light', icon: 'lamp' }), 'lamp');
 });

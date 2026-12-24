@@ -22,7 +22,7 @@ const CHECKS = {
   entities: (v) => {
     if (!Array.isArray(v) || !v.length || v.length > 30) return null;
     if (!v.every((e) => /^[a-z_]+\.[a-z0-9_]+$/.test(e?.id))) return null;
-    const list = v.map((e) => (text(e.name, 40) ? { id: e.id, name: text(e.name, 40) } : { id: e.id }));
+    const list = v.map((e) => ({ id: e.id, ...(text(e.name, 40) && { name: text(e.name, 40) }), ...(/^[a-z-]{1,20}$/.test(e.icon ?? '') && { icon: e.icon }) }));
     return new Set(list.map((e) => e.id)).size === list.length && { homeAssistant: { entities: list } };
   },
   tvApps: (v) => Array.isArray(v) && v.length > 0 && v.length <= 12 && { appleTv: { apps: unique(v.map((a) => text(a, 60)).filter(Boolean)) } },

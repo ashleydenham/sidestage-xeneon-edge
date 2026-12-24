@@ -18,9 +18,9 @@ Sidestage runs on your own PC. It has no account, and Node.js is the only thing 
 
 **Claude** tells you whose turn it is. It names the Claude Code session that is waiting for you, then shows today's sessions and what you have used Claude for over the last 30 days.
 
-![Home: a row of windows that light up, with blinds that show the brightness](docs/home.png)
+![Home: a tile with an icon for each light, door and speaker, beside a large colour picker](docs/home.png)
 
-**Home** turns each light into a window. Tap it to switch the light. Drag up or down on a dimmable light to move the blind and set the brightness. The glass takes the colour of the real light. Garage doors, TVs and speakers can sit alongside: a door asks for a second tap before it moves, and a speaker's window is its volume. Your Home Assistant scenes sit beside it, or a few ready-made moods if you have none.
+**Home** has a tile for each thing. Tap a light to switch it, or drag sideways to dim it. Beside the tiles is a colour picker for one light or all of them: drag over the colours, tap a ready-made one, or slide from warm to cool white. Garage doors, TVs and speakers can sit alongside: a door asks for a second tap before it moves, and dragging a speaker sets its volume. Below are your Home Assistant scenes, or a few ready-made moods if you have none.
 
 ![TV: a large pad to press or swipe, with buttons and apps beside it](docs/tv.png)
 
@@ -36,7 +36,7 @@ Sidestage runs on your own PC. It has no account, and Node.js is the only thing 
 
 ![Settings: a card for every tab, with buttons to move or hide it](docs/settings.png)
 
-**Settings** changes most things from the screen itself, with its own keyboard. Reorder or hide tabs, choose and rename what Home shows, pick the TV app buttons, set the weather by place name, and turn on the phone remote. Changes are saved straight away.
+**Settings** changes most things from the screen itself, with its own keyboard. Reorder or hide tabs, choose what Home shows, with your own names and icons, pick the TV app buttons, set the weather by place name, and turn on the phone remote. Changes are saved straight away.
 
 The bar on the left slides up and down when there are more tabs than fit.
 
@@ -93,7 +93,7 @@ Turn it on in Settings, under Phone remote. It shows an address and a six-digit 
 
 ### Home Assistant
 
-In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. It never picks switches, because one may be the plug your PC or router runs on. To choose your own, use Settings, or list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`. To show a different name, use `{ "id": "light.kitchen", "name": "Kitchen" }`. Garage doors (`cover`), TVs and speakers (`media_player`) only appear if you list them. To make Home about one room, set `homeAssistant.name`, for example `"Workshop"`.
+In Home Assistant, open your profile, then Security, and create a long-lived access token. Put it in `homeAssistant.token` with your address in `homeAssistant.url`. Sidestage picks some lights and scenes by itself. It never picks switches, because one may be the plug your PC or router runs on. To choose your own, use Settings, or list them in `homeAssistant.entities`, for example `["light.kitchen", "scene.karaoke"]`. To show a different name, use `{ "id": "light.kitchen", "name": "Kitchen", "icon": "lamp" }`; the icon is optional. Garage doors (`cover`), TVs and speakers (`media_player`) only appear if you list them. To make Home about one room, set `homeAssistant.name`, for example `"Workshop"`.
 
 ### Apple TV remote
 

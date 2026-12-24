@@ -1,5 +1,7 @@
 // Made-up data, so the apps can be tried with nothing connected. Open /?demo to see it.
 // The song was written for this demo and is covered by the same licence as the code.
+import { hsCss } from './icons.js';
+
 const LINES = [
   [4, 'Leave the kitchen light on, I am coming home'],
   [8.2, 'Shoes beside the doorway, rain on every stone'],
@@ -48,9 +50,10 @@ const claude = {
 };
 const tv = { ready: true, name: 'Lounge Apple TV', on: true, power: true, volume: true, playing: true, title: 'Kitchen Light', by: 'The Spare Rooms', app: 'Music',
   apps: ['Netflix', 'YouTube', 'Disney+', 'Music', 'TV', 'Spotify', 'Prime Video', 'Sing'] };
-const light = (id, name, level, dimmable = true) => ({ id: `light.${id}`, kind: 'light', name, level, on: level > 0, dimmable });
+const light = (id, name, level, dimmable = true, rgb = null, hs = null) => ({ id: `light.${id}`, kind: 'light', name, level, on: level > 0, dimmable,
+  ...(rgb && { rgb, hs, colour: true, kelvins: [2200, 6500] }) });
 const items = [
-  light('kitchen', 'Kitchen', 100), light('lounge', 'Lounge', 45), light('hall', 'Hallway', 0), light('desk', 'Desk', 70),
+  light('kitchen', 'Kitchen', 100), light('lounge', 'Lounge strip', 45, true, [176, 38, 255], [278, 85]), light('hall', 'Hallway', 0), light('desk', 'Desk lamp', 70, true, [0, 200, 255], [193, 100]),
   light('bedroom', 'Bedroom', 0), light('workshop', 'Workshop', 85), light('porch', 'Porch', 100, false),
   { id: 'switch.stage', kind: 'switch', name: 'Party lights', on: true },
   { id: 'scene.karaoke', kind: 'scene', name: 'Karaoke night' }, { id: 'scene.game', kind: 'scene', name: 'Game time' },
@@ -75,6 +78,16 @@ function change({ name, value }) {
 }
 const wave = (base, size, speed) => base + size * Math.sin(tick / speed) + size * 0.5 * Math.sin(tick / (speed * 0.31)) + Math.random() * 4;
 let listener;
+function set(i, b) {
+  const x = { ...items[i] };
+  if (b.action === 'level') { x.level = b.value; x.on = b.value > 0; }
+  if (b.action === 'temperature') x.target = b.value;
+  if (b.action === 'colour') Object.assign(x, { hs: b.value, kelvin: undefined, rgb: hsCss(...b.value).match(/\d+/g).map(Number) });
+  if (b.action === 'white') Object.assign(x, { kelvin: b.value, rgb: b.value < 4000 ? [255, 185, 110] : [242, 246, 255] });
+  if (['colour', 'white'].includes(b.action) && !x.on) Object.assign(x, { on: true, level: 100 });
+  if (b.action === 'tap' && x.kind !== 'scene') { x.on = !x.on; if (x.kind === 'light') x.level = x.on ? 100 : 0; }
+  items[i] = x;
+}
 
 function state() {
   tick += 1;
@@ -105,13 +118,11 @@ export async function post(path, b) {
     if (b.cmd === 'sleep' || b.cmd === 'wake') tv.on = b.cmd === 'wake';
     if (b.cmd === 'app') tv.app = b.value;
   }
-  if (path === '/api/home') {
+  if (path === '/api/home' && b.id === 'lights') {
+    items.forEach((x, n) => { if (x.colour) set(n, b); });
+  } else if (path === '/api/home') {
     const i = items.findIndex((x) => x.id === b.id);
-    const x = { ...items[i] };
-    if (b.action === 'level') { x.level = b.value; x.on = b.value > 0; }
-    if (b.action === 'temperature') x.target = b.value;
-    if (b.action === 'tap' && x.kind !== 'scene') { x.on = !x.on; if (x.kind === 'light') x.level = x.on ? 100 : 0; }
-    items[i] = x;
+    if (i >= 0) set(i, b);
   }
   listener?.(state());
   return true;
