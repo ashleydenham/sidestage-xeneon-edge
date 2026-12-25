@@ -1,6 +1,7 @@
 import { DEMO, h, icon, listen, params, post } from './core.js';
 import { createHome } from './home.js';
 import { createClaude, createClock, createGame } from './panels.js';
+import { doorAlert } from './doors.js';
 import { createSettings } from './settings.js';
 import { createSing } from './sing.js';
 import { createTimer } from './timer.js';
@@ -95,8 +96,15 @@ function follow(s) {
 }
 
 open(single || (DEMO && params.get('app')) || 'clock');
+const door = doorAlert(() => open('home'));
+if (!single) document.body.append(door.el);
+let version = null;
 listen((s) => {
+  // After an update the page itself is out of date too.
+  if (version && s.version && s.version !== version) { location.reload(); return; }
+  version = s.version || version;
   state = s;
+  door.update(s);
   layRail(s.screen);
   const homeTab = rail.querySelector('[data-app="home"]')?.lastChild;
   if (homeTab && s.home?.name && homeTab.textContent !== s.home.name) homeTab.textContent = s.home.name;

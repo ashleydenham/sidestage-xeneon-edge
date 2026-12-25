@@ -9,6 +9,7 @@
     "entities": []
   },
   "claude": { "enabled": true, "showTitles": true },
+  "music": { "player": "" },
   "weather": { "latitude": null, "longitude": null },
   "games": { "MyGame.exe": "My Game" }
 }

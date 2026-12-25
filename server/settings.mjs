@@ -18,6 +18,9 @@ const CHECKS = {
     return hidden.length < TABS.length && { screen: { hidden } };
   },
   clock24: (v) => (v === null || flag(v) !== undefined) && { screen: { clock24: v } },
+  keep: (v) => flag(v) !== undefined && { screen: { keep: v } },
+  doorMinutes: (v) => [0, 5, 15, 30, 60].includes(v) && { screen: { doorMinutes: v } },
+  musicPlayer: (v) => /^media_player\.[a-z0-9_]+$/.test(v ?? '') && { music: { player: v } },
   homeName: (v) => text(v, 14) && { homeAssistant: { name: text(v, 14) } },
   entities: (v) => {
     if (!Array.isArray(v) || !v.length || v.length > 30) return null;

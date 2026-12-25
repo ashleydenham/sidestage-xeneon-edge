@@ -1,6 +1,6 @@
 {
   "name": "sidestage-edge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Karaoke, game, Claude, home and clock apps for the Corsair Xeneon Edge touchscreen",
   "type": "module",
   "private": true,

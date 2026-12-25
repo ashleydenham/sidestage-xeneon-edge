@@ -57,7 +57,11 @@ export function shapeStates(states, wanted = []) {
       if (item.on && Array.isArray(a.rgb_color)) item.rgb = a.rgb_color.slice(0, 3).map((v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0))));
       item.level = item.on ? Math.round(((a.brightness ?? 255) / 255) * 100) : 0;
     }
-    if (kind === 'cover') Object.assign(item, { on: s.state !== 'closed', state: s.state });
+    if (kind === 'cover') {
+      Object.assign(item, { on: s.state !== 'closed', state: s.state });
+      // Nobody minds how long a blind has been open.
+      if (!['blind', 'curtain', 'shade', 'shutter', 'awning', 'window', 'damper'].includes(a.device_class)) item.since = Date.parse(s.last_changed) || null;
+    }
     if (kind === 'media_player') {
       // A TV gets an on and off tile. Anything else gets a volume tile, where a tap mutes it.
       item.power = a.device_class === 'tv' || !Number.isFinite(a.volume_level);
@@ -125,18 +129,18 @@ export class Home {
 
   get ready() { return Boolean(this.url && this.token); }
 
-  async call(route, body) {
+  async call(route, body, wait = 6000, as = 'json') {
     const r = await fetch(`${this.url}/api/${route}`, {
       method: body ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(wait),
     });
     if (r.status === 401) {
       throw new Error('Home Assistant refused the access token. Create a new one and put it in config.json.');
     }
     if (!r.ok) throw new Error(`Home Assistant answered ${r.status}`);
-    return r.json();
+    return r[as]();
   }
 
   async refresh() {

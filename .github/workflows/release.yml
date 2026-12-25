@@ -1,0 +1,20 @@
+# Pushing a tag such as v0.2.0 publishes a release, which the Update button in Settings looks for.
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "v$(jq -r .version package.json)" = "$TAG"
+          awk -v v="## ${TAG#v}" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$TAG" --verify-tag --title "Sidestage ${TAG#v}" --notes-file notes.md

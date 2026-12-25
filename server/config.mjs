@@ -11,8 +11,9 @@ const DEFAULTS = {
   appleTv: { url: 'http://127.0.0.1:8790', entity: '', apps: [] },
   homeAssistant: { url: '', token: '', name: 'Home', entities: [] },
   claude: { enabled: true, showTitles: true },
+  music: { player: '' },
   weather: { name: '', latitude: null, longitude: null },
-  screen: { tabs: [], hidden: [], clock24: null },
+  screen: { tabs: [], hidden: [], clock24: null, keep: true, doorMinutes: 15 },
   games: {},
 };
 

@@ -126,6 +126,46 @@ button { cursor: pointer; }
 .picker li b { display: block; font-size: 2.2rem; font-weight: 600; }
 .picker li span { font-size: 1.5rem; color: var(--soft); }
 
+/* Playlists and songs */
+.round[aria-pressed="true"] { background: var(--light); color: #23102e; }
+.round.extra { position: relative; }
+.round b { position: absolute; right: .3rem; bottom: -.2rem; font-size: 1.5rem; }
+.choice { display: flex; gap: .8rem; min-width: 0; }
+.songs .bar { gap: 1.4rem; }
+.songs .where { max-width: 38rem; }
+.songs .body { min-width: 0; min-height: 0; display: flex; }
+.songs .body > * { flex: 1; min-width: 0; min-height: 0; }
+.songs .scroll { overflow-y: auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--soft) transparent; padding-right: 1rem; align-content: start; }
+.songs .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 1.6rem 1.4rem; }
+.songs .card { min-width: 0; padding: 0; text-align: left; }
+.songs .card img, .songs .card .art { width: 100%; aspect-ratio: 1; object-fit: cover; display: grid; place-content: center; background: rgb(255 255 255 / .1); }
+.songs .card b { display: block; font-weight: 400; font-size: 1.6rem; margin-top: .6rem; }
+.songs .art svg { width: 45%; min-width: 2rem; margin: auto; }
+.songs .album { display: grid; grid-template-columns: 30rem 1fr; gap: 3.5rem; }
+.songs .lead { display: flex; flex-direction: column; gap: 1rem; min-height: 0; }
+.songs .lead img, .songs .lead > .art { flex: 0 1 18rem; min-height: 0; width: 18rem; object-fit: cover; display: grid; place-content: center; background: rgb(255 255 255 / .1); }
+.songs .lead h1 { font-size: 2.8rem; line-height: 1.12; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
+.songs .lead p { font-size: 1.6rem; color: var(--soft); }
+.songs .lead .pill { flex: none; }
+.songs .lead .pill:first-of-type { margin-top: auto; }
+.songs .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(34rem, 100%), 1fr)); gap: .4rem 2rem; }
+.songs .song { min-width: 0; display: flex; align-items: center; gap: 1.2rem; padding: .6rem 0; text-align: left; }
+.songs .song img, .songs .song > .art { flex: none; width: 5.4rem; height: 5.4rem; object-fit: cover; display: grid; place-content: center; background: rgb(255 255 255 / .1); }
+.songs .song .words { min-width: 0; }
+.songs .song b { display: block; font-weight: 400; font-size: 1.9rem; }
+.songs .song span span { display: block; font-size: 1.5rem; color: var(--soft); }
+.songs button:active { opacity: .7; }
+.songs .find { display: grid; grid-template-columns: 58rem 1fr; gap: 3.5rem; }
+.songs .keys { margin-top: 1rem; } .songs .keys button { height: 5.1rem; } .songs .find input { height: 4.4rem; }
+.songs .find .side { min-height: 0; }
+.songs .find .soft { font-size: 1.8rem; min-height: 3.4rem; }
+.songs .choose h1 { font-size: 3.4rem; font-weight: 600; margin-bottom: 2rem; }
+.songs .choose div { display: flex; flex-wrap: wrap; gap: 1rem; }
+#door { position: fixed; left: 8rem; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 1.2rem; padding: 1.2rem 3.5rem; background: #ffd23f; color: #23102e; }
+#door b { flex: 1; min-width: 0; font-size: 2.4rem; font-weight: 600; }
+#door .pill { background: rgb(35 16 46 / .14); }
+#door .pill.main { background: #23102e; color: #fff; }
+
 /* ---------- game ---------- */
 .game { display: grid; grid-template-columns: 38rem 1fr 25rem; gap: 3.5rem; }
 .game .who { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
@@ -259,6 +299,7 @@ button { cursor: pointer; }
 .settings .line b { display: block; font-weight: 400; font-size: 2.2rem; line-height: 1.2; overflow-wrap: anywhere; }
 .settings .line span { display: block; font-size: 1.6rem; line-height: 1.35; color: var(--soft); max-width: 78ch; }
 .settings .line .round { flex: none; } .settings .round[aria-label^="Move down"] svg { transform: rotate(180deg); }
+.settings .notes { white-space: pre-wrap; font-size: 1.7rem; line-height: 1.45; }
 .settings .switch { flex: none; width: 10rem; height: 4.6rem; border-radius: 2.3rem; font-size: 1.8rem; background: rgb(255 255 255 / .13); }
 .settings .switch[aria-checked="true"] { background: var(--light); color: #23102e; }
 .settings .choice { display: flex; gap: .8rem; flex: none; }
@@ -278,7 +319,7 @@ button { cursor: pointer; }
 .settings .code { font-size: 1.8rem; color: var(--soft); }
 .settings .code b { display: block; font-size: 4.4rem; font-weight: 400; color: var(--text); }
 /* Two classes, to win over the typing layout above. */
-.picker.one { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 1.4rem; }
+.picker.one { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 1.4rem; }
 .picker .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1rem; min-height: 0; }
 .picker .icons button { display: grid; place-content: center; justify-items: center; gap: 1rem; font-size: 1.7rem; background: rgb(255 255 255 / .1); }
 .picker .icons svg { width: 5rem; height: 5rem; }
@@ -310,10 +351,19 @@ button { cursor: pointer; }
   .tv .apps { display: none; }
   .picker { grid-template-columns: 1fr; }
   .picker .keys { display: none; }
+  .songs .find, .songs .album { grid-template-columns: minmax(0, 1fr); }
+  .songs .album { grid-template-rows: auto 1fr; gap: 1.4rem; }
+  .songs .lead { flex-direction: row; align-items: center; }
+  .songs .lead h1 { flex: 1; } .songs .lead img, .songs .lead > .art { display: none; }
+  .songs .lead .pill:first-of-type { margin-top: 0; }
+  .songs .bar .choice { overflow-x: auto; scrollbar-width: none; } .songs .bar .pill { flex: none; padding: 0 1.2rem; }
+  .sing .extra { display: none; }
 }
 @media (max-aspect-ratio: 13/10) {
   .app { --pad: 2rem; padding: 2rem; }
   #rail { flex-basis: 5.5rem; }
+  #door { left: 5.5rem; padding: 1rem; }
+  #door b { font-size: 1.7rem; }
   .clock .time { font-size: 11rem; }
   .clock .day div:not(:nth-child(4)) { font-size: 0; }
   .game, .claude { grid-template-columns: 1fr; }

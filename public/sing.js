@@ -1,5 +1,5 @@
-import { canvasFor, get, h, icon, mmss, notice, post, store } from './core.js';
-import { keyboard } from './keyboard.js';
+import { canvasFor, get, h, icon, mmss, post, store } from './core.js';
+import { createSongs } from './songs.js';
 import { lineAt, prepare, stampedFill, wordFill } from './timing.js';
 
 const LANGUAGES = { ja: 'Japanese', ko: 'Korean', zh: 'Chinese', other: 'Original' };
@@ -15,6 +15,8 @@ export function createSing() {
   let phonetic = store.get('phonetic', true); // other languages in English letters
   let parts = {};
   let picker = null;
+  const songs = createSongs({ close: () => closePicker() });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePicker(); });
   let timing = false; // whether the lyric timing buttons are open
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -54,6 +56,7 @@ export function createSing() {
       const keep = now.playing && Math.abs(drift) < 0.35;
       seen = { position: keep ? position() + drift * 0.2 : now.position, at: performance.now() };
     }
+    songs.update(next.music);
     const l = next.lyrics;
     if (!l.key) song = { key: null, lines: null, plain: null };
     else if (!l.loading && !l.error && song.key !== l.key) loadLyrics(l.key);
@@ -92,7 +95,7 @@ export function createSing() {
         duet = !duet; store.set('duet', duet); shown = null; render();
       } }, 'Duet'),
       now.source === 'solo' && h('button', { class: 'pill', onclick: () => post('/api/stop') }, 'Stop'),
-      h('button', { class: 'pill', onclick: openPicker }, state.queue.length ? `Songs (${state.queue.length})` : 'Songs'));
+      h('button', { class: 'pill', onclick: openPicker }, 'Songs'));
   }
 
   function footer() {
@@ -116,11 +119,17 @@ export function createSing() {
       const to = song.lines[Math.max(0, Math.min(song.lines.length - 1, line + by))];
       post('/api/transport', { cmd: 'seek', value: Math.max(0, to.t - 1.5 - nudge()) });
     };
+    const send = (cmd) => () => post('/api/transport', { cmd });
+    const { source, shuffle, repeat, volume } = state.now;
+    const again = { off: 'Repeat is off', all: 'Repeating the list', one: 'Repeating this song' }[repeat];
     return h('footer', {},
       h('button', { class: 'round', 'aria-label': 'Previous', onclick: () => post('/api/transport', { cmd: 'prev' }) }, icon('prev')),
       parts.play,
       h('button', { class: 'round', 'aria-label': 'Next', onclick: () => post('/api/transport', { cmd: 'next' }) }, icon('next')),
-      h('div', { class: 'map', tabindex: state.now.canSeek ? '0' : null, role: state.now.canSeek ? 'group' : null, 'aria-label': state.now.canSeek ? 'Song position. Use the left and right arrow keys to move by a line.' : null, onclick: seek, onkeydown: step }, parts.map), parts.time);
+      source === 'music' && [h('button', { class: 'round extra', 'aria-label': 'Shuffle', 'aria-pressed': String(shuffle), onclick: send('shuffle') }, icon('shuffle')),
+        h('button', { class: 'round extra', 'aria-label': again, 'aria-pressed': String(repeat !== 'off'), onclick: send('repeat') }, icon('repeat'), repeat === 'one' && h('b', {}, '1'))],
+      h('div', { class: 'map', tabindex: state.now.canSeek ? '0' : null, role: state.now.canSeek ? 'group' : null, 'aria-label': state.now.canSeek ? 'Song position. Use the left and right arrow keys to move by a line.' : null, onclick: seek, onkeydown: step }, parts.map), parts.time,
+      volume && [h('button', { class: 'round extra', 'aria-label': 'Quieter', onclick: send('quieter') }, icon('quieter')), h('button', { class: 'round extra', 'aria-label': 'Louder', onclick: send('louder') }, icon('louder'))]);
   }
 
   function emptyView() {
@@ -136,12 +145,15 @@ export function createSing() {
     if (!state) return;
     const now = state.now;
     const mode = !now ? 'empty' : song.lines ? 'timed' : song.plain ? 'plain' : 'none';
-    const id = [mode, now?.title, now?.artist, now?.source, now?.art, state.queue.length, state.lyrics.loading, state.lyrics.error, state.remote?.address].join('|');
+    const id = [mode, now?.title, now?.artist, now?.source, now?.art, now?.shuffle, now?.repeat, now?.volume, state.music?.ready, state.lyrics.loading, state.lyrics.error, state.remote?.address].join('|');
     if (id === shown) return;
     shown = id;
     line = -1;
     parts = {};
-    if (mode === 'empty') { el.replaceChildren(emptyView()); } else if (mode === 'timed') {
+    if (mode === 'empty' && state.music?.ready) {
+      picker = null;
+      el.replaceChildren(songs.open(false));
+    } else if (mode === 'empty') { el.replaceChildren(emptyView()); } else if (mode === 'timed') {
       parts.count = h('div', { class: 'count' }, h('i'), h('i'), h('i'));
       parts.now = h('div', { class: 'now' });
       parts.next = h('div', { class: 'next clip' });
@@ -308,57 +320,23 @@ export function createSing() {
     [...parts.count.children].forEach((d, n) => d.classList.toggle('out', wait < 3 - n));
   }
 
-  // ---------- song picker ----------
+  // ---------- choosing a song ----------
+  function closePicker() {
+    if (!picker) return;
+    picker.remove();
+    picker = null;
+    for (const c of el.children) c.inert = false;
+    [...el.querySelectorAll('header .pill')].at(-1)?.focus({ preventScroll: true });
+  }
   function openPicker() {
-    const opener = document.activeElement;
-    const input = h('input', { type: 'search', placeholder: 'Song or artist', 'aria-label': 'Song or artist', autocomplete: 'off' });
-    const list = h('ul');
-    const title = h('span', {}, 'Up next');
-    const row = (s, queued) => h('li', {},
-      h('button', { class: 'song', onclick: () => { close(); post('/api/sing', s); } },
-        h('b', { class: 'clip' }, s.title), h('span', { class: 'clip' }, `${s.artist}${s.duration ? `, ${mmss(s.duration)}` : ''}`)),
-      queued
-        ? h('button', { class: 'pill', onclick: async (e) => { const li = e.target.closest('li'); if (await post('/api/unqueue', { id: s.id })) li.remove(); } }, 'Remove')
-        : h('button', { class: 'pill', onclick: async () => { if (await post('/api/queue', s)) notice(`Added ${s.title} to the queue`); } }, 'Add to queue'));
-    const showQueue = () => {
-      title.textContent = state.queue.length ? 'Up next' : 'Search for a song to sing without a player';
-      list.replaceChildren(...state.queue.map((s) => row(s, true)));
-    };
-    let timer;
-    let asked = 0;
-    const search = () => {
-      clearTimeout(timer);
-      asked += 1;
-      const mine = asked;
-      const q = input.value.trim();
-      if (q.length < 3) return showQueue();
-      timer = setTimeout(async () => {
-        title.textContent = 'Searching';
-        try {
-          const found = await get(`/api/search?q=${encodeURIComponent(q)}`);
-          if (mine !== asked) return;
-          title.textContent = found.length ? 'Tap a song to sing it now' : 'No songs with timed lyrics match. Try the artist as well.';
-          list.replaceChildren(...found.map((s) => row(s, false)));
-        } catch {
-          if (mine === asked) title.textContent = "Can't reach the lyrics service. Check the internet connection.";
-        }
-      }, 450);
-      return undefined;
-    };
-    input.addEventListener('input', search);
-    const close = () => {
-      picker.remove();
-      picker = null;
-      for (const c of el.children) c.inert = false;
-      (opener?.isConnected ? opener : [...el.querySelectorAll('.pill')].at(-1))?.focus({ preventScroll: true });
-    };
-    picker = h('div', { class: 'picker', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Songs', onkeydown: (e) => { if (e.key === 'Escape') close(); } },
-      h('div', {}, input, keyboard(input, search)),
-      h('div', { class: 'side' }, h('div', { class: 'bar' }, title, h('button', { class: 'pill', onclick: close }, 'Close')), list));
-    showQueue();
+    if (picker || !state) return;
+    picker = songs.open(true);
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-modal', 'true');
+    picker.setAttribute('aria-label', 'Songs');
     for (const c of el.children) c.inert = true;
     el.append(picker);
-    input.focus({ preventScroll: true });
+    picker.querySelector('input, button')?.focus({ preventScroll: true });
   }
 
   // What the Settings screen may change. Each is saved and shown at once.

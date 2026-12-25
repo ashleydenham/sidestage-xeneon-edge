@@ -5,12 +5,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { ClaudeHistory } from './claude.mjs';
 import { ROOT, loadConfig, saveConfig } from './config.mjs';
+import { Guard } from './guard.mjs';
 import { Home } from './home.mjs';
 import { findLyrics, searchSongs } from './lyrics.mjs';
+import { Music } from './music.mjs';
 import { Pc } from './pc.mjs';
 import { artJpeg } from './art.mjs';
 import { TABS, checkSetting, tabOrder } from './settings.mjs';
 import { Tv } from './tv.mjs';
+import { Updates, VERSION } from './update.mjs';
 
 const APPS = [...TABS, 'settings'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -22,6 +25,10 @@ const home = new Home(config.homeAssistant);
 const claude = config.claude.enabled ? new ClaudeHistory(config.claude) : null;
 const tv = { now: null, at: 0 };
 const tvRemote = new Tv(config.appleTv, home);
+const music = new Music(config.music, home);
+const guard = new Guard();
+const updates = new Updates();
+let heard = null; // which player was playing last
 const screens = new Set();
 let pc; // started once the port is ours
 let weather = null;
@@ -49,17 +56,23 @@ function nowPlaying() {
     return { source: 'solo', title: solo.title, artist: solo.artist, album: '', duration: solo.duration,
       position: soloPosition(), at: Date.now(), playing: solo.heldAt === null, canSeek: true, art: null };
   }
+  const j = music.now();
   const t = tv.now?.connected && tv.now.title ? {
     source: 'appletv', title: tv.now.title, artist: tv.now.artist || '', album: tv.now.album || '',
     duration: tv.now.duration || 0, position: tv.now.position || 0, at: tv.at, playing: Boolean(tv.now.playing),
-    canSeek: Boolean(tv.now.features?.seek) || tvRemote.canSeek(tv.now.title), art: tv.now.art_id ? `/art/tv/${tv.now.art_id}` : null,
+    canSeek: Boolean(tv.now.features?.seek) || tvRemote.canSeek(tv.now.title), volume: Boolean(tv.now.features?.volstep), art: tv.now.art_id ? `/art/tv/${tv.now.art_id}` : null,
   } : null;
   const m = pc.media ? {
     source: 'pc', title: pc.media.title, artist: pc.media.artist || '', album: pc.media.album || '',
     duration: pc.media.duration, position: pc.media.position, at: pc.mediaAt, playing: pc.media.playing,
     canSeek: pc.media.canSeek, art: pc.artId && pc.artTitle === pc.media.title ? `/art/pc/${pc.artId}` : null,
   } : null;
-  return [t, m].find((x) => x?.playing) || t || m;
+  // Something playing wins. When everything is paused, stay with the one that was playing last.
+  const all = [j, t, m].filter(Boolean);
+  const now = all.find((x) => x.playing) || all.find((x) => x.source === heard) || t || m || j;
+  heard = now?.source ?? heard;
+  if (now?.source === 'music' && music.current.attributes.entity_picture_local) now.art = `/art/music/${encodeURIComponent(now.title)}`;
+  return now;
 }
 
 function updateLyrics(now) {
@@ -95,7 +108,11 @@ async function transport(cmd, value) {
     else if (cmd === 'next') startSong(queue.shift());
     return true;
   }
-  if (nowPlaying()?.source === 'appletv') {
+  const { source } = nowPlaying() || {};
+  if (source === 'music') return music.transport(cmd, value);
+  if (source === 'appletv' && ['louder', 'quieter'].includes(cmd)) return tvRemote.press(cmd === 'louder' ? 'volup' : 'voldown');
+  if (['shuffle', 'repeat', 'louder', 'quieter'].includes(cmd)) return false;
+  if (source === 'appletv') {
     if (cmd === 'seek' && !tv.now.features?.seek) return tvRemote.press('seek', value);
     const r = await fetch(`${config.appleTv.url}/cmd?${new URLSearchParams({ c: cmd, v: value ?? '' })}`,
       { signal: AbortSignal.timeout(8000) });
@@ -129,8 +146,8 @@ function songState() {
 }
 
 function fullState() {
-  const { hidden, clock24 } = config.screen;
-  return { ...songState(), show, screen: { tabs: tabOrder(config.screen.tabs), hidden, clock24 }, pc: pc.stats(), game: pc.game, claude: claude?.summary ?? null, weather,
+  const { hidden, clock24, keep, doorMinutes } = config.screen;
+  return { ...songState(), show, screen: { tabs: tabOrder(config.screen.tabs), hidden, clock24, keep, doorMinutes }, version: VERSION, music: music.state(), pc: pc.stats(), game: pc.game, claude: claude?.summary ?? null, weather,
     home: home.state(), tv: tvRemote.state(tv.now), remote: config.remote.enabled ? { address: remoteAddress(), code } : null };
 }
 
@@ -171,6 +188,8 @@ async function changeSetting(name, value) {
   saveConfig(changes);
   for (const [k, v] of Object.entries(changes)) Object.assign(config[k], v);
   if (changes.homeAssistant) home.choose(changes.homeAssistant);
+  if (changes.screen) guard.set(config.screen.keep);
+  if (changes.music) { music.wanted = changes.music.player; await music.poll(); }
   if (changes.appleTv) tvRemote.apps = changes.appleTv.apps;
   if (changes.weather) await pollWeather().catch((e) => console.error(`Weather: ${e.message}`));
   if (changes.claude) claude?.refresh().then(push, () => {}); // a first look through can take a minute
@@ -220,7 +239,7 @@ async function sharedPost(route, b) {
       show = { app: b.app, n: show.n + 1 };
       return true;
     case '/api/transport':
-      return ['toggle', 'next', 'prev', 'seek'].includes(b.cmd) && transport(b.cmd, b.value);
+      return ['toggle', 'next', 'prev', 'seek', 'shuffle', 'repeat', 'louder', 'quieter'].includes(b.cmd) && transport(b.cmd, b.value);
     case '/api/sing': {
       const song = queue.find((s) => s.id === b.id) || cleanSong(b);
       if (!song) return false;
@@ -258,6 +277,12 @@ async function screenRequest(req, res) {
     const b = await readBody(req);
     if (p === '/api/home') return answerPost(res, home.act(text(b.id), text(b.action, 20), b.value));
     if (p === '/api/settings') return answerPost(res, changeSetting(text(b.name, 20), b.value));
+    if (p === '/api/music') {
+      const played = await music.play(b);
+      if (played) { solo = null; show = { app: 'sing', n: show.n + 1 }; }
+      return answerPost(res, played);
+    }
+    if (p === '/api/update') return answerPost(res, updates.install(leave));
     if (p === '/api/tv') return answerPost(res, tvRemote.press(text(b.cmd, 20), b.value));
     return answerPost(res, sharedPost(p, b));
   }
@@ -269,9 +294,19 @@ async function screenRequest(req, res) {
   }
   if (p === '/api/settings') return send(res, 200, settings());
   if (p === '/api/places') return send(res, 200, await findPlaces(text(url.searchParams.get('q'), 80)));
+  if (p === '/api/update') return send(res, 200, await updates.check());
+  if (p === '/api/music') return send(res, 200, await music.browse(Object.fromEntries(['list', 'uri', 'q'].map((k) => [k, text(url.searchParams.get(k), 260)]))));
   if (p === '/api/lyrics') return send(res, 200, { ...(lyrics.data || {}), key: lyrics.key });
   if (p === '/api/search') return send(res, 200, await searchSongs(text(url.searchParams.get('q'))));
   if (p.startsWith('/art/pc/') && pc.art) return send(res, 200, pc.art, pc.art[0] === 0x89 ? 'image/png' : 'image/jpeg');
+  if (p.startsWith('/art/music/')) {
+    const from = music.current?.attributes?.entity_picture_local;
+    if (!from?.startsWith('/api/')) return send(res, 404, { error: 'No artwork' });
+    const r = await fetch(home.url + from, { signal: AbortSignal.timeout(6000) });
+    const type = r.headers.get('content-type') || '';
+    if (!r.ok || !/^image\/(png|jpe?g|webp)$/.test(type)) return send(res, 404, { error: 'No artwork' });
+    return send(res, 200, Buffer.from(await r.arrayBuffer()), type);
+  }
   if (p.startsWith('/art/tv/')) {
     const r = await fetch(`${config.appleTv.url}/art`, { signal: AbortSignal.timeout(4000) });
     const type = r.headers.get('content-type') || '';
@@ -342,9 +377,12 @@ screen.listen(config.port, '127.0.0.1', () => {
   console.log(`Sidestage: http://127.0.0.1:${config.port}`);
   every(1500, 'Apple TV', pollTv);
   every(3000, 'Home Assistant', () => home.refresh());
+  every(1000, 'Music', () => music.poll());
+  guard.set(config.screen.keep);
   every(15 * 60e3, 'Weather', pollWeather);
   if (claude) every(10000, 'Claude history', () => claude.refresh());
   setInterval(push, 1000);
   if (config.remote.enabled) startRemote();
 });
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { pc?.stop(); process.exit(0); });
+function leave() { pc?.stop(); guard.stop(); setTimeout(() => process.exit(0), 100); }
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, leave);

@@ -1,5 +1,6 @@
 // The home app: a small tile for each thing, and a colour picker for the lights that can use one.
 import { h, post } from './core.js';
+import { openFor } from './doors.js';
 import { hsCss, iconFor, lineIcon } from './icons.js';
 
 const TILES = ['light', 'switch', 'fan', 'input_boolean', 'cover', 'media_player'];
@@ -45,7 +46,8 @@ export function createHome() {
   function door(item) {
     const moving = { opening: 'Opening', closing: 'Closing' }[item.state];
     const label = h('span', { class: 'state', 'aria-live': 'polite' });
-    const rest = () => { label.textContent = item.offline ? 'Offline' : moving || (item.state === 'closed' ? 'Closed' : item.state === 'open' ? 'Open' : 'Not known'); };
+    const rest = () => { label.textContent = item.offline ? 'Offline' : moving || (item.state === 'closed' ? 'Closed' : item.state === 'open' ? openFor(item.since) : 'Not known'); };
+    if (item.state === 'open' && item.since) label.dataset.since = item.since;
     const next = item.state === 'closed' ? 'open' : item.state === 'open' ? 'close' : null;
     let armed = null;
     let armedAt = 0;
@@ -239,6 +241,8 @@ export function createHome() {
 
   function update(s) {
     state = s.home;
+    // How long a door has been open moves on without redrawing the screen.
+    for (const l of el.querySelectorAll('.tile:not(.armed) [data-since]')) if (l.textContent.startsWith('Open') && l.textContent !== 'Opening') l.textContent = openFor(Number(l.dataset.since));
     if (performance.now() < held) return;
     const id = JSON.stringify(s.home);
     if (id === last) return;

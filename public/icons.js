@@ -51,3 +51,17 @@ export function hsCss(hue, sat) {
   };
   return `rgb(${part(5)} ${part(3)} ${part(1)})`;
 }
+
+export function ago(ms) {
+  const m = Math.floor(ms / 60e3);
+  if (m < 60) return m === 1 ? '1 minute' : `${m} minutes`;
+  const hours = Math.floor(m / 60);
+  return hours < 24 ? `${hours}h ${m % 60}m` : hours < 48 ? '1 day' : `${Math.floor(hours / 24)} days`;
+}
+
+/** The door that has been open longest, past the limit, that nobody has said to leave. */
+export function doorLeftOpen(items = [], minutes = 0, now = Date.now(), left = new Set()) {
+  if (!minutes) return null;
+  return items.filter((i) => i.kind === 'cover' && i.state === 'open' && i.since && now - i.since >= minutes * 60e3 && !left.has(`${i.id} ${i.since}`))
+    .sort((a, b) => a.since - b.since)[0] || null;
+}

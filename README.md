@@ -8,7 +8,11 @@ Sidestage runs on your own PC. It has no account, and Node.js is the only thing 
 
 ## The apps
 
-**Sing** shows the words to whatever is playing, as large as they will fit. Colour crosses the whole stage as you sing, and each letter turns dark as it passes. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. You can also search for a song and sing it without a player. Songs in Japanese, Korean, Chinese, Russian, Greek and Hindi are spelled in English letters so anyone can join in: tap Phonetics to see the original. When a song has words in more than one language, tap the language to change it.
+**Sing** shows the words to whatever is playing, as large as they will fit. Colour crosses the whole stage as you sing, and each letter turns dark as it passes. The bars along the bottom are a map of the song: each bar is a line, and taller bars are faster. Three dots count you in after a break. If the words run early or late, tap Timing. Duet splits the song between two singers. Songs in Japanese, Korean, Chinese, Russian, Greek and Hindi are spelled in English letters so anyone can join in: tap Phonetics to see the original. When a song has words in more than one language, tap the language to change it.
+
+![Songs: playlist covers in a grid, with favourites, recent songs and search along the top](docs/songs.png)
+
+With [Music Assistant](https://www.music-assistant.io) in Home Assistant, Sing also has your playlists, favourites and recent songs from services such as Apple Music and Spotify. Tap a playlist to see its songs, play it or shuffle it, search for anything else, and choose which speaker or TV it plays on. Shuffle, repeat and volume sit beside the song map. Without Music Assistant, search for the words of any song and sing it without a player.
 
 ![Game: graphics card load above a centre line and processor load below](docs/game.png)
 
@@ -20,7 +24,7 @@ Sidestage runs on your own PC. It has no account, and Node.js is the only thing 
 
 ![Home: a tile with an icon for each light, door and speaker, beside a large colour picker](docs/home.png)
 
-**Home** has a tile for each thing. Tap a light to switch it, or drag sideways to dim it. Beside the tiles is a colour picker for one light or all of them: drag over the colours, tap a ready-made one, or slide from warm to cool white. Garage doors, TVs and speakers can sit alongside: a door asks for a second tap before it moves, and dragging a speaker sets its volume. Below are your Home Assistant scenes, or a few ready-made moods if you have none.
+**Home** has a tile for each thing. Tap a light to switch it, or drag sideways to dim it. Beside the tiles is a colour picker for one light or all of them: drag over the colours, tap a ready-made one, or slide from warm to cool white. Garage doors, TVs and speakers can sit alongside: a door asks for a second tap before it moves, and dragging a speaker sets its volume. A door shows how long it has been open, and Sidestage reminds you, whichever app is open, if one is left open for 15 minutes. Below are your Home Assistant scenes, or a few ready-made moods if you have none.
 
 ![TV: a large pad to press or swipe, with buttons and apps beside it](docs/tv.png)
 
@@ -36,9 +40,11 @@ Sidestage runs on your own PC. It has no account, and Node.js is the only thing 
 
 ![Settings: a card for every tab, with buttons to move or hide it](docs/settings.png)
 
-**Settings** changes most things from the screen itself, with its own keyboard. Reorder or hide tabs, choose what Home shows, with your own names and icons, pick the TV app buttons, set the weather by place name, and turn on the phone remote. Changes are saved straight away.
+**Settings** changes most things from the screen itself, with its own keyboard. Reorder or hide tabs, choose what Home shows, with your own names and icons, pick the TV app buttons, set the weather by place name, turn on the phone remote, and install updates. Changes are saved straight away.
 
 The bar on the left slides up and down when there are more tabs than fit.
+
+**Sidestage keeps the Edge to itself.** While it is open there, it stays on top, and any other window that lands on the Edge is moved to your main screen. To use the Edge for something else, close Sidestage or turn off Keep this screen for Sidestage in Settings, under Left bar. A program that keeps going back is left underneath.
 
 With **Auto on**, Sidestage switches to Sing when a song with timed lyrics starts, and to Game when a game starts.
 
@@ -52,6 +58,10 @@ You need Windows 10 or 11 and [Node.js](https://nodejs.org) 20 or newer.
 Sidestage finds the Edge and opens on it full screen. To close it, tap it and press Alt+F4. To get an icon for it, right-click `add-to-start-menu.ps1`, choose Run with PowerShell, then find Sidestage in the Start menu, right-click it and choose Pin to taskbar. To start it with Windows, press Win+R, enter `shell:startup`, and put a shortcut to `Start Sidestage.cmd` in the folder that opens.
 
 To look around with made-up data, open `http://127.0.0.1:4747/?demo` while Sidestage is running.
+
+### Updates
+
+Open Settings, then Updates. If there is a new version, tap Update: Sidestage downloads it from this page, restarts, and keeps your settings. If the new version won't start, the old one is put back. Copies made with Git are left alone, so use `git pull` for those.
 
 ### Use it inside iCUE
 
@@ -117,8 +127,10 @@ Graphics card readings need an NVIDIA card. Frame rate and processor temperature
 
 ## Privacy
 
-- The apps answer only to this PC. The remote is off until you turn it on, and it cannot reach Home or Claude.
-- Song titles and artists go to LRCLIB to find lyrics. If you turn on weather, the place you search for and its coordinates go to [Open-Meteo](https://open-meteo.com). Nothing else leaves your network.
+- The apps answer only to this PC. The remote is off until you turn it on, and it cannot reach Home, your playlists or Claude.
+- Song titles and artists go to LRCLIB to find lyrics. If you turn on weather, the place you search for and its coordinates go to [Open-Meteo](https://open-meteo.com).
+- With Music Assistant, playlist and album covers load from your music services, and searches go to them.
+- Opening Updates in Settings asks GitHub for the newest version. Nothing else leaves your network.
 - Your Home Assistant token stays in `config.json`, which Git ignores. It is never sent to the screen.
 
 ## Make changes

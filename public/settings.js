@@ -129,7 +129,8 @@ export function createSettings(app) {
           h('div', { class: 'move earlier' }, small('Move up', names[id], () => save('tabs', moved(order, n, -1)), n === 0), small('Move down', names[id], () => save('tabs', moved(order, n, 1)), n === order.length - 1)),
           pill(off ? 'Show' : 'Hide', names[id], show(id), { disabled: !off && hidden.length >= order.length - 1 }));
       })),
-      toggle('Switch by itself', 'Opens Sing when a song with timed words starts, and Game when a game starts.', app.auto, (v) => { app.auto = v; render(); })];
+      toggle('Switch by itself', 'Opens Sing when a song with timed words starts, and Game when a game starts.', app.auto, (v) => { app.auto = v; render(); }),
+      toggle('Keep this screen for Sidestage', 'Stays on top, and moves any other window that opens here to your main screen.', state.screen.keep, (v) => save('keep', v))];
   }
 
   function home() {
@@ -138,6 +139,8 @@ export function createSettings(app) {
     const name = row(`Tab name: ${d.name}`, null, pill('Rename', 'this tab', () => ask({ title: 'Name for this tab', value: d.name, max: 14, save: (v) => v && save('homeName', v) })));
     if (!d.ready) return [name, h('p', { class: 'intro' }, 'To choose lights and doors, first put your Home Assistant address and access token in config.json in the Sidestage folder, then restart Sidestage. The token is left off this screen on purpose.')];
     if (!d.all.length) return [name, h('p', { class: 'intro' }, d.error || 'Waiting for Home Assistant.')];
+    const alerts = choice('Remind me about open doors', 'Shows a message when a garage door has been open this long.', [[0, 'Off'], [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour']], state.screen.doorMinutes, (v) => save('doorMinutes', v));
+    const hasDoor = d.chosen.some((c) => c.id.startsWith('cover.'));
     const known = new Map(d.all.map((x) => [x.id, x]));
     const put = (next) => save('entities', next);
     const kinds = d.chosen.map((c) => c.id.split('.')[0]);
@@ -146,7 +149,7 @@ export function createSettings(app) {
       if (!roomFor(x.kind, kinds)) { notice(`There is no room for more of these on ${names.home}. Take one off first.`); return; }
       put([...d.chosen, { id: x.id, name: '' }]);
     };
-    return [name, h('div', { class: 'two' },
+    return [name, hasDoor && alerts, h('div', { class: 'two' },
       list('chosen', `On ${names.home} now`, d.chosen.map((c, n) => {
         const kind = c.id.split('.')[0];
         const picture = iconFor({ kind, name: label(c), icon: c.icon });
@@ -177,9 +180,11 @@ export function createSettings(app) {
   function sing() {
     const o = app.sing.options;
     const set = (k) => (v) => { o[k] = v; render(); };
-    const from = { appletv: 'songs from the Apple TV', pc: 'songs from this PC', solo: 'songs sung without a player' }[state.now?.source];
+    const from = { appletv: 'songs from the Apple TV', music: 'songs from Music Assistant', pc: 'songs from this PC', solo: 'songs sung without a player' }[state.now?.source];
     const n = o.nudge;
-    return [toggle('Phonetics', 'Spells Japanese, Korean, Chinese and other languages in English letters.', o.phonetic, set('phonetic')),
+    const { music } = state;
+    return [music?.ready && row(`Songs play on ${music.player.name}`, null, music.players.length > 1 && pill('Next player', 'for songs', () => save('musicPlayer', music.players[(music.players.findIndex((p) => p.id === music.player.id) + 1) % music.players.length].id))),
+      toggle('Phonetics', 'Spells Japanese, Korean, Chinese and other languages in English letters.', o.phonetic, set('phonetic')),
       toggle('Duet', 'Splits each song between two singers.', o.duet, set('duet')),
       from ? row('Lyric timing', `${n === 0 ? 'Normal' : `${Math.abs(n).toFixed(1)} seconds ${n < 0 ? 'later' : 'sooner'}`}, for all ${from}`, h('div', { class: 'choice' },
         pill('Later', 'lyrics', () => set('nudge')(n - 0.2)), pill('Sooner', 'lyrics', () => set('nudge')(n + 0.2)), pill('Back to normal', 'lyric timing', () => set('nudge')(0), { disabled: n === 0 })))
@@ -204,13 +209,37 @@ export function createSettings(app) {
     data.remote && h('div', { class: 'code' }, h('p', {}, 'On your phone or Mac, open'), h('b', {}, `http://${data.remote.address}`), h('p', {}, 'and enter'), h('b', {}, data.remote.code)),
     data.remote && h('p', { class: 'soft' }, 'Windows may ask whether to allow Node.js. Allow it on private networks only.')];
 
-  const PAGES = { tabs: ['Left bar', tabs], home: [null, home], tv: ['TV apps', tv], sing: ['Singing', sing], clock: ['Clock and weather', clock], claude: ['Claude', claude], remote: ['Phone remote', remote] };
+  // ---------- updates ----------
+  let news = null; // null until looked up, then what the server found, or 'failed'
+  let updating = false;
+  async function lookForNews() {
+    news = null;
+    render();
+    news = await get('/api/update').catch(() => 'failed');
+    render();
+  }
+  function updates() {
+    if (updating) return [h('p', { class: 'intro' }, 'Updating. This takes about a minute, and the screen comes back by itself.')];
+    if (!news) return [h('p', { class: 'intro' }, 'Looking for a new version.')];
+    if (news === 'failed') return [row("Can't look for updates", 'Check the internet connection.', pill('Try again', 'updates', lookForNews))];
+    if (!news.next) return [row('Sidestage is up to date', `Version ${news.version}`, pill('Check again', 'for updates', lookForNews))];
+    return [row(`Version ${news.next} is ready`, news.git ? `You have ${news.version}. This copy came from Git, so update it with git pull.` : `You have ${news.version}. Your settings are kept.`,
+      !news.git && h('button', { class: 'pill main', 'data-f': 'update', onclick: async () => {
+        updating = true;
+        render();
+        if (!await post('/api/update')) { updating = false; render(); }
+        setTimeout(() => { updating = false; lookForNews(); }, 150e3);
+      } }, 'Update')),
+    h('div', { class: 'scroll notes' }, news.notes)];
+  }
+
+  const PAGES = { tabs: ['Left bar', tabs], home: [null, home], tv: ['TV apps', tv], sing: ['Singing', sing], clock: ['Clock and weather', clock], claude: ['Claude', claude], remote: ['Phone remote', remote], updates: ['Updates', updates] };
 
   function render() {
     if (!state || dialog) return;
     const focus = el.contains(document.activeElement) ? document.activeElement.dataset.f : null;
     const scrolls = Object.fromEntries([...page.querySelectorAll('[data-scroll]')].map((s) => [s.dataset.scroll, s.scrollTop]));
-    menu.replaceChildren(...Object.entries(PAGES).map(([id, [name]]) => h('button', { 'data-f': `page ${id}`, 'aria-current': id === at ? 'page' : null, onclick: () => { at = id; render(); load(); } }, name || app.names().home)));
+    menu.replaceChildren(...Object.entries(PAGES).map(([id, [name]]) => h('button', { 'data-f': `page ${id}`, 'aria-current': id === at ? 'page' : null, onclick: () => { at = id; render(); if (id === 'updates') lookForNews(); else load(); } }, name || app.names().home)));
     page.replaceChildren(...(data ? PAGES[at][1]().filter(Boolean) : [h('p', { class: 'intro' }, failed ? "Can't reach Sidestage. Check that it is running on this PC." : 'Loading')]));
     for (const s of page.querySelectorAll('[data-scroll]')) s.scrollTop = scrolls[s.dataset.scroll] || 0;
     if (focus) el.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
@@ -220,7 +249,7 @@ export function createSettings(app) {
     update(s) {
       state = s;
       // Only redraw when something on this screen changed, so a tap is never lost to a redraw.
-      const id = JSON.stringify([s.screen, s.home?.name, s.now?.source]);
+      const id = JSON.stringify([s.screen, s.home?.name, s.now?.source, s.music]);
       if (id !== last) { last = id; render(); }
     },
     shown: load };

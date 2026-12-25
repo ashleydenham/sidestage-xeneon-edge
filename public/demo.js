@@ -61,7 +61,14 @@ const items = [
   { id: 'climate.lounge', kind: 'climate', name: 'Lounge', now: 21.5, target: 21, mode: 'heat' },
 ];
 let tick = 0;
-const screen = { tabs: ['clock', 'sing', 'game', 'claude', 'home', 'tv', 'timer'], hidden: [], clock24: null };
+const screen = { tabs: ['clock', 'sing', 'game', 'claude', 'home', 'tv', 'timer'], hidden: [], clock24: null, keep: true, doorMinutes: 15 };
+const players = [{ id: 'media_player.lounge', name: 'Lounge TV' }, { id: 'media_player.kitchen', name: 'Kitchen speaker' }];
+const music = { ready: true, player: players[0], players };
+const mix = { shuffle: false, repeat: 'off' };
+const cover = (a, b) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path fill="${a}" d="M0 0h9v9H0z"/><circle fill="${b}" cx="6" cy="5" r="3"/></svg>`)}`;
+const playlists = [['Friday karaoke', '#b026ff', '#ffd23f'], ['Power ballads', '#d8344f', '#ffc9a8'], ['Kitchen dancing', '#0a8f88', '#ffe27a'], ['Duets', '#2a57d6', '#ff9ec0'], ['Songs Mum knows', '#c8641b', '#fff0c9'], ['Road trip', '#3b7d2b', '#d9f28a'],
+  ['Two thousands', '#5b2bb8', '#6ee7ff'], ['Slow ones', '#1d3b52', '#9cc9e8'], ['Musicals', '#8c1040', '#ffd23f'], ['Around the house', '#7a6a10', '#fff5b8']].map(([title, a, b], n) => ({ uri: `demo://playlist/${n}`, type: 'playlist', title, artist: '', image: cover(a, b) }));
+const songs = ['Kitchen Light', 'Second Kettle', 'Louder Than We Were', 'The Good Microphone', 'Rain on Every Stone', 'Half a Tune', 'Window Wide', 'Every Song We Ruined', 'Underneath the Moon'].map((title, n) => ({ uri: `demo://track/${n}`, type: 'track', title, artist: 'The Spare Rooms', image: playlists[n].image }));
 const settings = { home: { name: 'Home', ready: true, error: null, chosen: items.map((i) => ({ id: i.id, name: '' })),
   all: [...items.map(({ id, kind, name }) => ({ id, kind, name })), { id: 'light.garden', kind: 'light', name: 'Garden' }, { id: 'cover.garage', kind: 'cover', name: 'Garage door' },
     { id: 'media_player.kitchen', kind: 'media_player', name: 'Kitchen speaker' }] },
@@ -69,6 +76,7 @@ tv: { all: [...tv.apps, 'Plex', 'Photos', 'Podcasts'], chosen: tv.apps }, weathe
 claude: { enabled: true, showTitles: true }, remote: null };
 function change({ name, value }) {
   if (name in screen) screen[name] = value;
+  if (name === 'musicPlayer') music.player = players.find((p) => p.id === value);
   if (name === 'homeName') settings.home.name = value;
   if (name === 'entities') settings.home.chosen = value;
   if (name === 'tvApps') { settings.tv.chosen = value; tv.apps = value; }
@@ -93,8 +101,8 @@ function state() {
   tick += 1;
   const gpu = Math.min(99, wave(78, 11, 17));
   return {
-    screen: { ...screen }, now: { source: 'solo', title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68, position: position(), playing, canSeek: true, art: null },
-    lyrics: { key: 'demo', loading: false, error: null }, queue, show: { app: null, n: 0 },
+    screen: { ...screen }, now: { source: 'music', volume: true, ...mix, title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68, position: position(), playing, canSeek: true, art: null },
+    lyrics: { key: 'demo', loading: false, error: null }, queue, music: { ...music }, show: { app: null, n: 0 },
     pc: { cpu: Math.min(99, wave(38, 12, 11)), memUsed: 19.4 * 1024 ** 3, memTotal: 32 * 1024 ** 3,
       gpu: { name: 'Graphics card', load: gpu, temp: Math.round(58 + gpu / 12), memUsed: 9120, memTotal: 12282, watts: 120 + gpu * 1.4 } },
     game: { name: 'Lanterns of the Deep', startedAt: now - 1.7 * hour }, claude, home: { name: settings.home.name, ready: true, error: null, items }, tv: { ...tv },
@@ -102,7 +110,7 @@ function state() {
   };
 }
 
-export const get = async (path) => (path === '/api/settings' ? structuredClone(settings) : path.startsWith('/api/places') ? [{ name: 'Exampleville', area: 'Demo', latitude: 0, longitude: 0 }] : path.startsWith('/api/lyrics') ? LYRICS : [
+export const get = async (path) => (path === '/api/settings' ? structuredClone(settings) : path.startsWith('/api/places') ? [{ name: 'Exampleville', area: 'Demo', latitude: 0, longitude: 0 }] : path.startsWith('/api/lyrics') ? LYRICS : path === '/api/update' ? { version: '0.2.0', git: false, next: null, notes: '' } : path === '/api/music?list=playlists' ? playlists : path.startsWith('/api/music') ? songs : [
   { title: 'Kitchen Light', artist: 'The Spare Rooms', duration: 68 }, { title: 'Second Kettle', artist: 'The Spare Rooms', duration: 201 }]);
 
 export async function post(path, b) {
@@ -111,6 +119,9 @@ export async function post(path, b) {
     if (playing) { heldAt = clockNow(); playing = false; } else { playing = true; offset += heldAt - clockNow(); }
   }
   if (path === '/api/transport' && (b.cmd === 'seek' || b.cmd === 'prev')) offset = (b.value || 0) - clockNow() + 68;
+  if (path === '/api/transport' && b.cmd === 'shuffle') mix.shuffle = !mix.shuffle;
+  if (path === '/api/transport' && b.cmd === 'repeat') mix.repeat = { off: 'all', all: 'one', one: 'off' }[mix.repeat];
+  if (path === '/api/music') offset = 3 - clockNow() + 68;
   if (path === '/api/queue') queue.push({ ...b, id: String(Math.random()) });
   if (path === '/api/unqueue') queue.splice(queue.findIndex((s) => s.id === b.id), 1);
   if (path === '/api/tv') {

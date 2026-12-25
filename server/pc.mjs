@@ -7,7 +7,7 @@ import readline from 'node:readline';
 import { DATA, ROOT } from './config.mjs';
 
 /** Starts a helper again if it stops, waiting longer each time it fails quickly. */
-function keepRunning(start) {
+export function keepRunning(start) {
   let child;
   let closing = false;
   let wait = 2000;
@@ -22,7 +22,7 @@ function keepRunning(start) {
     });
   };
   go();
-  return { get child() { return child; }, stop() { closing = true; child?.kill(); } };
+  return { get child() { return child; }, stop(end = (c) => c.kill()) { closing = true; if (child) end(child); } };
 }
 
 const totals = () => os.cpus().reduce((a, c) => {
